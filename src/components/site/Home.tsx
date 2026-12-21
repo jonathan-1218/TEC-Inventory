@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import dynamic from "next/dynamic";
 import { TecLogo } from "@/components/tec-logo";
-import { MorphicNavbar } from "@/components/ui/split-nav";
 import ScrollIndex from "./ScrollIndex";
 import VisionMission from "./VisionMission";
 import FootRotor from "./FootRotor";
@@ -12,6 +12,12 @@ import GalleryOverlay from "./GalleryOverlay";
 
 const DASHBOARD = "/dashboard"; // on the live domain this redirects to the dashboard subdomain (next.config.ts), hence plain <a>, not <Link>
 const GITHUB = "https://github.com/jonathan-1218/TEC-Inventory";
+
+// The section pill (and the motion library behind it) is hidden below 900px, so only wide screens download it.
+const MorphicNavbar = dynamic(() => import("@/components/ui/split-nav").then((m) => m.MorphicNavbar), { ssr: false });
+const WIDE = "(min-width: 901px)";
+const onWideChange = (cb: () => void) => { const m = matchMedia(WIDE); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); };
+const isWide = () => matchMedia(WIDE).matches;
 
 const sticky: CSSProperties = { position: "sticky", top: 0, height: "var(--vh)", overflow: "hidden" };
 
@@ -25,6 +31,7 @@ const SITE_NAV = Object.fromEntries(["top", "about", "events", "gallery", "core"
 export default function Home() {
   const rootRef = useRef<HTMLDivElement>(null);
   const [galOpen, setGalOpen] = useState(false);
+  const wide = useSyncExternalStore(onWideChange, isWide, () => false);
   const galOpenRef = useRef(false);
   useEffect(() => { galOpenRef.current = galOpen; }, [galOpen]);
 
@@ -56,11 +63,22 @@ export default function Home() {
     // The board fly-through, quotes included, is a pre-rendered video: a 16:9 cut for wide screens and a tall cut
     // for phones held upright (re-record both if the quotes change). It plays by itself whenever it is on screen;
     // scrolling is never hijacked and never moves the video.
-    gbox.src = matchMedia("(orientation: portrait)").matches ? "/site/hero-portrait.mp4" : "/site/hero.mp4";
-    gbox.defaultPlaybackRate = gbox.playbackRate = 0.9;
+    // On Save-Data or 2G only the poster (a still of the board) is shown. Rotating a phone or tablet swaps the cut.
+    const portrait = matchMedia("(orientation: portrait)");
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    const lite = !!conn?.saveData || /2g/.test(conn?.effectiveType ?? "");
     let playing = false;
+    const pickCut = () => {
+      const cut = portrait.matches ? "/site/hero-portrait-v2" : "/site/hero-v2";
+      gbox.poster = cut + ".jpg";
+      if (lite) return;
+      gbox.src = cut + ".mp4";
+      playing = false; // a new source starts paused; the next frame plays it if the hero is on screen
+      queue();
+    };
+    gbox.defaultPlaybackRate = 0.9;
     let mx = 0, my = 0, raf = 0;
-    const onMove = (e: MouseEvent) => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; };
+    const onMove = (e: MouseEvent) => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; queue(); };
     // Parallax is for pointers only; on touch it would just keep the frame loop busy.
     if (matchMedia("(hover: hover)").matches) addEventListener("mousemove", onMove);
     // 100svh probe: unlike innerHeight it doesn't change as the phone's address bar collapses mid-scroll, so the pinned
@@ -70,12 +88,11 @@ export default function Home() {
     root.appendChild(probe);
     const small = matchMedia("(max-width: 600px)");
 
-    let ly = -1, lx = 0, lyy = 0, lw = 0;
+    // Runs only when something moved (scroll, resize, pointer, a new video cut), so an idle page costs nothing.
+    const queue = () => { if (!raf) raf = requestAnimationFrame(tick); };
     const tick = () => {
-      const vh = probe.offsetHeight || innerHeight, sy = scrollY;
-      // Nothing moved and the hero's board is off-screen: skip the whole frame.
-      if (sy === ly && mx === lx && my === lyy && innerWidth + vh === lw && sy > heroSec.offsetHeight) { raf = requestAnimationFrame(tick); return; }
-      ly = sy; lx = mx; lyy = my; lw = innerWidth + vh;
+      raf = 0;
+      const vh = probe.offsetHeight || innerHeight;
 
       // hero: board fly-through + phrases
       const hr = heroSec.getBoundingClientRect();
@@ -120,11 +137,15 @@ export default function Home() {
         galBtn.style.transform = `translate(-50%,${(1 - b) * 40}px)`;
       }
 
-      raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
+    pickCut();
+    queue();
+    portrait.addEventListener("change", pickCut);
+    addEventListener("scroll", queue, { passive: true });
+    addEventListener("resize", queue);
     return () => {
       cancelAnimationFrame(raf); removeEventListener("mousemove", onMove); probe.remove();
+      portrait.removeEventListener("change", pickCut); removeEventListener("scroll", queue); removeEventListener("resize", queue);
       clearTimeout(releaseTimer); removeEventListener("tec:intro-done", release); html.style.overflow = ""; history.scrollRestoration = "auto";
     };
   }, []);
@@ -142,7 +163,7 @@ export default function Home() {
           <span className="brand-text display">THE ELECTRONICS<br /><em>CLUB</em></span>
         </a>
         <div className="nav-links" style={{ display: "flex", gap: 28, alignItems: "center" }}>
-          <MorphicNavbar dark className="nav-split p-0" items={SITE_NAV} defaultPath="#top" />
+          {wide && <MorphicNavbar dark className="nav-split p-0" items={SITE_NAV} defaultPath="#top" />}
           <a href={DASHBOARD} className="cta">DASHBOARD ↗</a>
         </div>
       </nav>

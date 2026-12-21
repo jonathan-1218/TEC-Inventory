@@ -33,7 +33,12 @@ const nextConfig: NextConfig = {
   // Pin the project root so a stray lockfile in a parent folder isn't picked up.
   turbopack: { root: __dirname },
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }]
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // Homepage media (hero video, gallery photos): browsers keep it for a month instead of re-checking it on every
+      // visit. ponytail: so give a replaced file a new name (hero-v2.mp4 → hero-v3.mp4), or visitors keep the old one.
+      { source: "/site/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }] },
+    ]
   },
   // Project teams have their own portal under /team; keep the old addresses working.
   async redirects() {

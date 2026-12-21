@@ -30,9 +30,10 @@ export default function VisionMission() {
     const track = svg.querySelectorAll<SVGPathElement>("[data-track]");
     const dot = svg.querySelector<SVGGElement>("[data-dot]")!;
     const stations = $$("[data-st]");
-    let len = 1, raf = 0;
+    let len = 1, raf = 0, lastW = 0;
 
     const layout = () => {
+      lastW = innerWidth;
       const mobile = innerWidth <= 900;
       const [W, H] = mobile ? [400, 640] : [1000, 520];
       const d = mobile
@@ -94,10 +95,12 @@ export default function VisionMission() {
     };
 
     const queue = () => { if (!raf) raf = requestAnimationFrame(update); };
+    // Phones fire resize whenever the address bar slides in or out; only a change of width moves the road.
+    const onResize = () => (innerWidth !== lastW ? layout() : queue());
     layout();
     addEventListener("scroll", queue, { passive: true });
-    addEventListener("resize", layout);
-    return () => { cancelAnimationFrame(raf); removeEventListener("scroll", queue); removeEventListener("resize", layout); };
+    addEventListener("resize", onResize);
+    return () => { cancelAnimationFrame(raf); removeEventListener("scroll", queue); removeEventListener("resize", onResize); };
   }, []);
 
   return (
@@ -131,7 +134,7 @@ export default function VisionMission() {
             <svg preserveAspectRatio="none" aria-hidden>
               <path data-track fill="none" style={{ stroke: "var(--road)" }} strokeWidth="22" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
               <path data-track fill="none" style={{ stroke: "var(--roadline)" }} strokeWidth="2" strokeDasharray="8 10" vectorEffect="non-scaling-stroke" />
-              <path data-fill fill="none" stroke="#e99704" strokeWidth="4" strokeLinecap="round" vectorEffect="non-scaling-stroke" style={{ filter: "drop-shadow(0 0 8px #e99704)" }} />
+              <path data-fill fill="none" stroke="#e99704" strokeWidth="4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
               <g data-dot><circle r="22" fill="#e99704" opacity=".22" /><circle r="9" fill="#ffd58a" /></g>
             </svg>
             {mission.map(([k, t]) => (

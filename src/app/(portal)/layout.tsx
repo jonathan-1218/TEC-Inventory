@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { PortalHeader } from "@/components/portal/portal-header"
 import { teamSession } from "@/lib/team-auth"
+import { AppProviders } from "@/components/app-providers"
 
 /**
  * The project-team portal: a separate, simpler shell from the club app. Top bar with its own navigation, a warm
@@ -9,6 +10,7 @@ import { teamSession } from "@/lib/team-auth"
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const team = await teamSession()
   return (
+    <AppProviders>
     <div className="dotgrid relative min-h-svh">
       {/* The warm glow is its own layer: put on the dotted element it would tile every 22px and show as stripes. */}
       <div
@@ -24,5 +26,6 @@ export default async function PortalLayout({ children }: { children: React.React
         </Link>
       </footer>
     </div>
+    </AppProviders>
   )
 }
