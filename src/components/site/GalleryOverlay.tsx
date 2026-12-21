@@ -76,9 +76,9 @@ export default function GalleryOverlay({ onClosed }: { onClosed: () => void }) {
     });
     let tx = innerWidth / 2, ty = innerHeight / 2, cx = tx, cy = ty;
     let ox = -CW, oy = -CH, vx = 0, vy = 0, moved = 0, run = true, down: { x: number; y: number } | null = null;
-    const pd = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; moved = 0; vx = vy = 0; el.style.cursor = "grabbing"; };
+    const pd = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; moved = 0; vx = vy = 0; el.style.cursor = "grabbing"; wake(); };
     const pm = (e: PointerEvent) => {
-      tx = e.clientX; ty = e.clientY;
+      tx = e.clientX; ty = e.clientY; wake();
       if (curRef.current) curRef.current.style.transform = `translate(${e.clientX + 16}px,${e.clientY + 16}px)`;
       if (!down) return;
       const dx = e.clientX - down.x, dy = e.clientY - down.y;
@@ -92,7 +92,7 @@ export default function GalleryOverlay({ onClosed }: { onClosed: () => void }) {
       }
       down = null;
     };
-    const wh = (e: WheelEvent) => { e.preventDefault(); vx -= e.deltaX * 0.25; vy -= e.deltaY * 0.25; };
+    const wh = (e: WheelEvent) => { e.preventDefault(); vx -= e.deltaX * 0.25; vy -= e.deltaY * 0.25; wake(); };
     const ov = (e: PointerEvent) => {
       const t = (e.target as HTMLElement).closest<HTMLElement>("[data-tile]"), cur = curRef.current;
       if (!cur) return;
@@ -101,8 +101,13 @@ export default function GalleryOverlay({ onClosed }: { onClosed: () => void }) {
     };
     el.addEventListener("pointerdown", pd); addEventListener("pointermove", pm); addEventListener("pointerup", pu);
     el.addEventListener("wheel", wh, { passive: false }); el.addEventListener("pointerover", ov);
-    const floaty = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Idle bob on mouse screens only: without it the wall goes to sleep once it settles, so a phone isn't redrawing
+    // ~100 layers every frame while nobody touches it. Any pointer or wheel input wakes it.
+    const floaty = !matchMedia("(prefers-reduced-motion: reduce)").matches && matchMedia("(hover: hover)").matches;
+    let raf = 0, gx = -1, gy = -1;
+    const wake = () => { if (!raf && run) raf = requestAnimationFrame(loop); };
     const loop = () => {
+      raf = 0;
       if (!run) return;
       if (!down) { ox += vx; oy += vy; vx *= 0.93; vy *= 0.93; }
       const sk = Math.max(-6, Math.min(6, vx * 0.15)), sc = 1 - Math.min(0.08, Math.hypot(vx, vy) * 0.002);
@@ -119,17 +124,21 @@ export default function GalleryOverlay({ onClosed }: { onClosed: () => void }) {
         t.style.transform = `translate3d(${x}px,${y}px,0) skewX(${sk}deg) scale(${sc * (1 + near * 0.09)})`;
         t.style.zIndex = String(Math.round(near * 10));
       });
-      if (glowRef.current) glowRef.current.style.background = `radial-gradient(560px circle at ${cx}px ${cy}px, rgb(233 151 4 / var(--a-glow)), transparent 62%)`;
+      // The glow repaints the whole screen, so only when it has actually moved.
+      if (glowRef.current && Math.abs(cx - gx) + Math.abs(cy - gy) > 0.5) {
+        gx = cx; gy = cy;
+        glowRef.current.style.background = `radial-gradient(560px circle at ${cx}px ${cy}px, rgb(233 151 4 / var(--a-glow)), transparent 62%)`;
+      }
       // background details drift slower than the photos, for depth
       gels.forEach((t, i) => {
         const x = md(ghosts[i].bx + ox * 0.6, W) - CW, y = md(ghosts[i].by + oy * 0.6, H) - CH;
         t.style.transform = `translate3d(${x + nx * 22}px,${y + ny * 22}px,0)`;
       });
-      requestAnimationFrame(loop);
+      if (floaty || down || Math.abs(vx) + Math.abs(vy) > 0.05 || Math.abs(tx - cx) + Math.abs(ty - cy) > 0.5) wake();
     };
     loop();
     return () => {
-      run = false;
+      run = false; cancelAnimationFrame(raf);
       el.removeEventListener("pointerdown", pd); removeEventListener("pointermove", pm); removeEventListener("pointerup", pu);
       el.removeEventListener("wheel", wh); el.removeEventListener("pointerover", ov);
     };

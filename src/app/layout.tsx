@@ -1,14 +1,6 @@
 import type { Metadata } from "next"
 import { Archivo, Geist, Geist_Mono } from "next/font/google"
 import { ThemeProvider } from "next-themes"
-import { Toaster } from "@/components/ui/sonner"
-import { TooltipProvider } from "@/components/ui/tooltip"
-import { AdminProvider } from "@/components/admin-context"
-import { isAdmin } from "@/lib/auth"
-import { teamSession } from "@/lib/team-auth"
-import { getDesignations } from "@/lib/designations"
-import { DesignationsProvider } from "@/components/designations-context"
-import { TransitionOverlay } from "@/components/transition-overlay"
 import "./globals.css"
 
 const geistSans = Geist({ variable: "--font-sans", subsets: ["latin"] })
@@ -22,25 +14,16 @@ export const metadata: Metadata = {
 }
 
 /**
- * Shared by both halves of the site: the club app ((app) — sidebar, dashboard, admin) and the project-team
- * portal ((portal) — /team). Each group adds its own shell.
+ * Shared by the homepage ((site)), the club app ((app) — sidebar, dashboard, admin) and the project-team portal
+ * ((portal) — /team). It reads no cookies and no database, so the homepage is a static page served from the CDN;
+ * the app and the portal add their session-aware providers in their own layouts (AppProviders).
  */
-export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const [admin, team, designations] = await Promise.all([isAdmin(), teamSession(), getDesignations()])
-
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${archivo.variable} antialiased`}>
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <TooltipProvider>
-            <DesignationsProvider designations={designations}>
-              <AdminProvider isAdmin={admin} team={team && { projectId: team.projectId, projectTitle: team.projectTitle }}>
-                {children}
-              </AdminProvider>
-            </DesignationsProvider>
-          </TooltipProvider>
-          <TransitionOverlay />
-          <Toaster position="top-right" />
+          {children}
         </ThemeProvider>
       </body>
     </html>

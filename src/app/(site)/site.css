@@ -185,6 +185,7 @@ section[id] { scroll-margin-top: 84px; }
 .vm-pips s { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; }
 .vm-road { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -50%; max-height: 100%; }
 .vm-road svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.vm-road [data-fill] { filter: drop-shadow(0 0 8px #e99704); }
 .vm-st { --on: 0; position: absolute; width: 0; height: 0; }
 .vm-node { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) calc(var(--on) * 100%), var(--roadline)); background: color-mix(in srgb, var(--accent) calc(var(--on) * 100%), var(--bg)); box-shadow: 0 0 calc(var(--on) * 24px) calc(var(--on) * 4px) rgb(233 151 4 / .6); scale: calc(.8 + var(--on) * .3); }
 .vm-card { position: absolute; width: clamp(150px, 17vw, 260px); opacity: var(--on); translate: calc((1 - var(--on)) * var(--dx)) calc((1 - var(--on)) * var(--dy)); }
@@ -228,6 +229,7 @@ section[id] { scroll-margin-top: 84px; }
 /* Phones: drop the costly effects (blurred nav, animated drop-shadow glow) and make tap targets comfortable. */
 @media (max-width: 600px) {
   .site-nav { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  .vm-road [data-fill] { filter: none; } /* the glow is re-rasterised on every scroll frame */
   .fr-txt { animation: none; filter: drop-shadow(0 0 8px rgb(var(--fg-rgb) / .6)); }
   .cta { padding: 12px 16px; }
   .tec-site a, .tec-site button { -webkit-tap-highlight-color: transparent; }
