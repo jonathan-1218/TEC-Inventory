@@ -9,7 +9,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { AdminOnly } from "@/components/admin-context";
+import { AdminOnly, StaffOnly } from "@/components/admin-context";
+import { isStaff } from "@/lib/user-auth";
 import { StockBadge } from "@/components/badges";
 import { StackedBars } from "@/components/charts";
 import { PageHeader } from "@/components/page-header";
@@ -32,10 +33,13 @@ export default async function InventoryPage(props: PageProps<"/inventory">) {
   const query = typeof q === "string" ? q.slice(0, 100) : "";
   const stockFilter = typeof stock === "string" ? stock : undefined;
 
+  // Borrower names and register numbers only ever reach staff.
+  const staff = await isStaff();
   const [components, options, open, health] = await Promise.all([
     getComponentsWithStock(),
-    getSelectOptions(),
+    staff ? getSelectOptions() : { members: [], projects: [], components: [] },
     db.issuance.findMany({
+      take: staff ? undefined : 0,
       where: { returnedDate: null },
       select: {
         id: true,
@@ -81,12 +85,14 @@ export default async function InventoryPage(props: PageProps<"/inventory">) {
       >
         <AdminOnly>
           {sheet && <SheetSync url={sheet} />}
+        </AdminOnly>
+        <StaffOnly>
           <Button variant="outline" asChild>
             <a href="/api/export/components" download>
               <Download /> Export CSV
             </a>
           </Button>
-        </AdminOnly>
+        </StaffOnly>
         <AddComponentButton />
       </PageHeader>
 

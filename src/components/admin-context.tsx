@@ -8,6 +8,8 @@ import { showOverlay } from "@/lib/overlay"
 
 const AdminContext = createContext(false)
 export type TeamInfo = { projectId: string; projectTitle: string } | null
+const SignedInContext = createContext(false)
+const StaffContext = createContext(false)
 const TeamContext = createContext<TeamInfo>(null)
 
 /**
@@ -16,15 +18,28 @@ const TeamContext = createContext<TeamInfo>(null)
  */
 export function AdminProvider({
   isAdmin,
+  isStaff,
+  signedIn,
   team,
   children,
 }: {
   isAdmin: boolean
+  /** Admin or inventory manager. */
+  isStaff?: boolean
+  /** A student or manager login is active. */
+  signedIn?: boolean
   team?: TeamInfo
   children: React.ReactNode
 }) {
   const inner = <AdminContext.Provider value={isAdmin}>{children}</AdminContext.Provider>
-  return team === undefined ? inner : <TeamContext.Provider value={team}>{inner}</TeamContext.Provider>
+  if (team === undefined) return inner
+  return (
+    <SignedInContext.Provider value={!!signedIn}>
+      <StaffContext.Provider value={!!isStaff}>
+        <TeamContext.Provider value={team}>{inner}</TeamContext.Provider>
+      </StaffContext.Provider>
+    </SignedInContext.Provider>
+  )
 }
 
 /** The signed-in project team, if any. */
@@ -35,6 +50,19 @@ export function useTeam() {
 /** True when the viewer is logged in as admin. Use it to hide write controls. */
 export function useIsAdmin() {
   return useContext(AdminContext)
+}
+
+/** Admin or inventory manager: stock, issuing and approvals. */
+export function useIsStaff() {
+  return useContext(StaffContext)
+}
+
+export function useSignedIn() {
+  return useContext(SignedInContext)
+}
+
+export function StaffOnly({ children }: { children: React.ReactNode }) {
+  return useIsStaff() ? <>{children}</> : null
 }
 
 /** Renders children only for admins. */

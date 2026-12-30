@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 import Link from "next/link"
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, GraduationCap, User, Users } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, User, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -15,7 +15,6 @@ import { COLLEGE_EMAIL_DOMAIN, MAX_GROUP, isCollegeEmail, personalWords } from "
 import TeamSelector from "@/components/ui/team-selector"
 import { PASSWORD_MIN, passwordProblems, passwordScore } from "@/lib/password-strength"
 
-type Mentor = { id: string; name: string; designation: string; department: string | null }
 type Kind = "INDIVIDUAL" | "GROUP"
 type Person = { name: string; rollNumber: string; department: string; yearOfStudy: string }
 
@@ -23,7 +22,7 @@ const STEPS = ["Type", "Members", "Project", "Login", "Review"] as const
 const YEARS = ["1", "2", "3", "4", "5", "6"]
 const blank = (): Person => ({ name: "", rollNumber: "", department: "", yearOfStudy: "1" })
 
-export function SignupForm({ mentors }: { mentors: Mentor[] }) {
+export function SignupForm() {
   const [step, setStep] = useState(0)
   const [kind, setKind] = useState<Kind>()
   const [size, setSize] = useState(2)
@@ -31,7 +30,6 @@ export function SignupForm({ mentors }: { mentors: Mentor[] }) {
   const [title, setTitle] = useState("")
   const [teamName, setTeamName] = useState("")
   const [description, setDescription] = useState("")
-  const [mentorId, setMentorId] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
@@ -41,7 +39,6 @@ export function SignupForm({ mentors }: { mentors: Mentor[] }) {
 
   const count = kind === "GROUP" ? size : 1
   const members = Array.from({ length: count }, (_, i) => people[i] ?? blank())
-  const mentor = mentors.find((m) => m.id === mentorId)
   const personal = personalWords(email, members)
   const score = passwordScore(password, personal)
   const setPerson = (i: number, patch: Partial<Person>) =>
@@ -54,12 +51,12 @@ export function SignupForm({ mentors }: { mentors: Mentor[] }) {
       const missing = members.findIndex((m) => !m.name.trim() || !m.rollNumber.trim() || !m.department.trim())
       if (missing >= 0) return `Fill in every field for ${count > 1 ? `member ${missing + 1}` : "yourself"}.`
       const rolls = members.map((m) => m.rollNumber.trim().toUpperCase())
+      if (rolls.some((r) => !/^\d{12}$/.test(r))) return "Register numbers must be exactly 12 digits."
       if (new Set(rolls).size !== rolls.length) return "Each member needs a different register number."
     }
     if (s === 2) {
       if (!title.trim()) return "Give your project a title."
       if (!teamName.trim()) return "Give your team a name."
-      if (!mentorId) return "Pick your project's mentor."
     }
     if (s === 3) {
       if (!/^\S+@\S+\.\S+$/.test(email.trim())) return "Enter a valid email."
@@ -82,7 +79,6 @@ export function SignupForm({ mentors }: { mentors: Mentor[] }) {
           title,
           teamName,
           description,
-          mentorId,
           members: members.map((m) => ({ ...m, yearOfStudy: Number(m.yearOfStudy) })),
           email,
           password,
@@ -197,7 +193,7 @@ export function SignupForm({ mentors }: { mentors: Mentor[] }) {
         )}
 
         {step === 2 && (
-          <Step title="Project, team and mentor">
+          <Step title="Project and team">
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <FormField label="Project title" htmlFor="title">
                 <Input id="title" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
@@ -209,39 +205,6 @@ export function SignupForm({ mentors }: { mentors: Mentor[] }) {
             <FormField label="What are you building?" htmlFor="description" hint="Optional, a sentence or two.">
               <Textarea id="description" value={description} maxLength={2000} rows={3} onChange={(e) => setDescription(e.target.value)} />
             </FormField>
-            <div className="grid gap-2">
-              <p className="text-sm font-medium">Project mentor</p>
-              {mentors.length === 0 ? (
-                <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-sm">
-                  No mentors are listed yet. Ask a club admin to add yours.
-                </p>
-              ) : (
-                <div className="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2" role="radiogroup" aria-label="Project mentor">
-                  {mentors.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={mentorId === m.id}
-                      onClick={() => setMentorId(m.id)}
-                      className={cn(
-                        "flex items-center gap-3 rounded-lg border p-3 text-start transition-colors",
-                        mentorId === m.id ? "border-brand bg-brand/10" : "hover:bg-muted"
-                      )}
-                    >
-                      <GraduationCap className={cn("size-5 shrink-0", mentorId === m.id ? "text-brand-strong" : "text-muted-foreground")} />
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium">{m.name}</span>
-                        <span className="text-muted-foreground block truncate text-xs">
-                          {m.designation}
-                          {m.department && ` · ${m.department}`}
-                        </span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
           </Step>
         )}
 
@@ -287,9 +250,6 @@ export function SignupForm({ mentors }: { mentors: Mentor[] }) {
               </Row>
               <Row label="Team" onEdit={() => setStep(2)}>
                 <span className="font-medium">{teamName}</span>
-              </Row>
-              <Row label="Mentor" onEdit={() => setStep(2)}>
-                {mentor ? `${mentor.name}, ${mentor.designation}` : "—"}
               </Row>
               <Row label="Login" onEdit={() => setStep(3)}>
                 <span className="font-mono">{email}</span>

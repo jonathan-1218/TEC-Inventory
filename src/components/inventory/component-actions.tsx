@@ -2,7 +2,7 @@
 
 import { PackageMinus, Pencil, Trash2, Undo2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { AdminOnly } from "@/components/admin-context"
+import { StaffOnly } from "@/components/admin-context"
 import { ConfirmDelete } from "@/components/confirm-delete"
 import { IssueDialog } from "@/components/issue-dialog"
 import { ReturnDialog } from "@/components/return-dialog"
@@ -22,7 +22,7 @@ export function ComponentActions({
   openIssuances: OpenIssuance[]
 }) {
   return (
-    <AdminOnly>
+    <StaffOnly>
       <ConfirmDelete
         trigger={
           <Button variant="ghost" size="icon" aria-label={`Delete ${c.name}`} className="hover:text-danger">
@@ -82,6 +82,6 @@ export function ComponentActions({
           </Button>
         }
       />
-    </AdminOnly>
+    </StaffOnly>
   )
 }

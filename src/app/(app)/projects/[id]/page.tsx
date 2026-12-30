@@ -1,3 +1,4 @@
+import { requireStaff } from "@/lib/user-auth"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -55,6 +56,7 @@ const initials = (name: string) =>
     .toUpperCase()
 
 export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
+  await requireStaff()
   const { id } = await props.params
   const admin = await isAdmin() // cookie check, no DB round trip
   // A signed-in team may post progress and manage tasks on its own project (the actions re-check this).
@@ -66,7 +68,6 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
       where: { id },
       include: {
         team: { select: { id: true, name: true } },
-        mentor: { select: { name: true, designation: true, department: true } },
         members: {
           include: { member: { select: { id: true, name: true, designation: true } } },
           orderBy: { member: { name: "asc" } },
@@ -172,12 +173,6 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
         description={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <ProjectStatusBadge status={project.status} />
-            {project.mentor && (
-              <span className="text-xs">
-                Mentor: {project.mentor.name}, {project.mentor.designation}
-                {project.mentor.department && ` (${project.mentor.department})`}
-              </span>
-            )}
             {(project.startDate || project.targetDate) && (
               <span className="font-mono text-xs">
                 {formatDate(project.startDate)} →{" "}

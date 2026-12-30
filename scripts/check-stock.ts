@@ -13,7 +13,7 @@ import { dayKeys, levelByDay, sumByDay } from "@/lib/analytics"
 import { csvCell, toCsv } from "@/app/api/export/[entity]/csv"
 import { ActionError } from "@/lib/action-error"
 import { parseDateInput, toDateInput, todayNoonUTC } from "@/lib/dates"
-import { extendDueSchema, isCollegeEmail, issueSchema, projectCreateSchema, taskUpdateSchema } from "@/lib/validators"
+import { extendDueSchema, isCollegeEmail, issueSchema, registerNumber, projectCreateSchema, taskUpdateSchema } from "@/lib/validators"
 import { createVerify, generateKeyPairSync } from "node:crypto"
 import { CHECKLIST_HEADER, categoryFromType, checklistRows, clubRows, configuredSheetUrl, pushChecklist, pushToSheet, SHEET_HEADER, sheetsConfig, signJwt, typeFor } from "@/lib/sheets"
 import { withStock } from "@/lib/queries"
@@ -59,16 +59,16 @@ async function main() {
   const pc = () => db.projectComponent.findUnique({ where: { projectId_componentId: { projectId: project.id, componentId: comp.id } } })
 
   // Issue within availability; project requirement auto-created and tracked.
-  const a = await run((tx) => issue(tx, { ...base, quantity: 5, projectId: project.id }))
+  const a = await run((tx) => issue(tx, { ...base, quantity: 5, projectId: project.id }, "test"))
   assert.equal(await issuedCount(db, comp.id), 5)
   assert.deepEqual([(await pc())?.quantityRequired, (await pc())?.quantityIssued], [5, 5])
 
   // Can't exceed available (8 working - 5 issued = 3); inactive members blocked.
-  await rejects(run((tx) => issue(tx, { ...base, quantity: 4, projectId: null })), /Only 3/)
-  await rejects(run((tx) => issue(tx, { ...base, quantity: 1, projectId: null, issuedToMemberId: inactive.id })), /inactive/)
+  await rejects(run((tx) => issue(tx, { ...base, quantity: 4, projectId: null }, "test")), /Only 3/)
+  await rejects(run((tx) => issue(tx, { ...base, quantity: 1, projectId: null, issuedToMemberId: inactive.id }, "test")), /inactive/)
 
   // Partial return (2 working): open record keeps 3, closed record created.
-  const r1 = await run((tx) => returnUnits(tx, { id: a.id, quantity: 2, condition: "WORKING", returnedDate: parseDateInput("2026-01-20"), notes: null }))
+  const r1 = await run((tx) => returnUnits(tx, { id: a.id, quantity: 2, condition: "WORKING", returnedDate: parseDateInput("2026-01-20"), notes: null }, "test"))
   assert.notEqual(r1.id, a.id)
   assert.equal((await db.issuance.findUniqueOrThrow({ where: { id: a.id } })).quantity, 3)
   assert.equal(await issuedCount(db, comp.id), 3)
@@ -77,12 +77,12 @@ async function main() {
   assert.deepEqual([s.quantityTotal, s.quantityWorking, s.quantityDamaged], [10, 8, 1])
 
   // Damaged return moves working -> damaged.
-  await run((tx) => returnUnits(tx, { id: a.id, quantity: 1, condition: "DAMAGED", returnedDate: parseDateInput("2026-01-21"), notes: "bent" }))
+  await run((tx) => returnUnits(tx, { id: a.id, quantity: 1, condition: "DAMAGED", returnedDate: parseDateInput("2026-01-21"), notes: "bent" }, "test"))
   s = await stock()
   assert.deepEqual([s.quantityTotal, s.quantityWorking, s.quantityDamaged], [10, 7, 2])
 
   // Lost return removes from total; full return closes the original record.
-  await run((tx) => returnUnits(tx, { id: a.id, quantity: 2, condition: "LOST", returnedDate: parseDateInput("2026-01-22"), notes: null }))
+  await run((tx) => returnUnits(tx, { id: a.id, quantity: 2, condition: "LOST", returnedDate: parseDateInput("2026-01-22"), notes: null }, "test"))
   s = await stock()
   assert.deepEqual([s.quantityTotal, s.quantityWorking, s.quantityDamaged], [8, 5, 2])
   assert.equal(s.quantityWorking + s.quantityDamaged + s.quantityUnderRepair, s.quantityTotal)
@@ -92,10 +92,10 @@ async function main() {
   assert.equal(closed.conditionOnReturn, "LOST")
 
   // Can't return twice, over-return, or return before issue date.
-  await rejects(run((tx) => returnUnits(tx, { id: a.id, quantity: 1, condition: "WORKING", returnedDate: parseDateInput("2026-01-23"), notes: null })), /already been returned/)
-  const b = await run((tx) => issue(tx, { ...base, quantity: 2, projectId: null }))
-  await rejects(run((tx) => returnUnits(tx, { id: b.id, quantity: 3, condition: "WORKING", returnedDate: parseDateInput("2026-01-23"), notes: null })), /Only 2/)
-  await rejects(run((tx) => returnUnits(tx, { id: b.id, quantity: 1, condition: "WORKING", returnedDate: parseDateInput("2026-01-01"), notes: null })), /before the issue date/)
+  await rejects(run((tx) => returnUnits(tx, { id: a.id, quantity: 1, condition: "WORKING", returnedDate: parseDateInput("2026-01-23"), notes: null }, "test")), /already been returned/)
+  const b = await run((tx) => issue(tx, { ...base, quantity: 2, projectId: null }, "test"))
+  await rejects(run((tx) => returnUnits(tx, { id: b.id, quantity: 3, condition: "WORKING", returnedDate: parseDateInput("2026-01-23"), notes: null }, "test")), /Only 2/)
+  await rejects(run((tx) => returnUnits(tx, { id: b.id, quantity: 1, condition: "WORKING", returnedDate: parseDateInput("2026-01-01"), notes: null }, "test")), /before the issue date/)
 
   // Validators reject impossible dates and oversized input from crafted requests.
   const issueForm = { componentId: "c", quantity: "1", issuedToMemberId: "m", projectId: "none", issuedDate: "2026-01-10", expectedReturnDate: "", notes: "" }
@@ -112,10 +112,10 @@ async function main() {
   assert.ok(!projectCreateSchema.safeParse({ ...projectForm, techStack: stack(Array.from({ length: 31 }, (_, i) => `t${i}`).join(",")) }).success)
 
   // Extend due date: open issuances only, never before the issue date; the schema blocks past dates.
-  await run((tx) => extendDue(tx, { id: b.id, expectedReturnDate: parseDateInput("2026-02-01") }))
+  await run((tx) => extendDue(tx, { id: b.id, expectedReturnDate: parseDateInput("2026-02-01") }, "test"))
   assert.equal(toDateInput((await db.issuance.findUniqueOrThrow({ where: { id: b.id } })).expectedReturnDate), "2026-02-01")
-  await rejects(run((tx) => extendDue(tx, { id: b.id, expectedReturnDate: parseDateInput("2026-01-01") })), /before the issue date/)
-  await rejects(run((tx) => extendDue(tx, { id: a.id, expectedReturnDate: parseDateInput("2026-02-01") })), /already been returned/)
+  await rejects(run((tx) => extendDue(tx, { id: b.id, expectedReturnDate: parseDateInput("2026-01-01") }, "test")), /before the issue date/)
+  await rejects(run((tx) => extendDue(tx, { id: a.id, expectedReturnDate: parseDateInput("2026-02-01") }, "test")), /already been returned/)
   const today = todayNoonUTC()
   assert.ok(extendDueSchema.safeParse({ id: "x", expectedReturnDate: toDateInput(today) }).success)
   assert.ok(!extendDueSchema.safeParse({ id: "x", expectedReturnDate: toDateInput(new Date(today.getTime() - 86_400_000)) }).success)
@@ -187,6 +187,17 @@ async function main() {
   assert.equal(dayKeys(1)[0], toDateInput(todayNoonUTC()))
 
   await checkSheets()
+
+  // Register numbers are exactly 12 digits.
+  assert.deepEqual(["311124106001", "31112410600", "3111241060012", "31112410600A"].map((r) => registerNumber.safeParse(r).success), [true, false, false, false])
+
+  // A project's parts are booked to its team leader, whoever was picked, and the trail records it.
+  const lead = await db.member.create({ data: { name: "Lead", rollNumber: "311124106001", department: "CSE", yearOfStudy: 2 } })
+  const teamProject = await db.project.create({ data: { title: "T", techStack: {}, members: { create: { memberId: lead.id, roleInProject: "Project Lead" } } } })
+  const booked = await run((tx) => issue(tx, { ...base, quantity: 1, projectId: teamProject.id }, "keeper"))
+  assert.equal(booked.issuedToMemberId, lead.id)
+  const trail = await db.issuanceLog.findFirstOrThrow({ where: { issuanceId: booked.id } })
+  assert.deepEqual([trail.rollNumber, trail.name, trail.by], ["311124106001", "Lead", "keeper"])
 
   console.log("✓ stock logic, task ordering, CSV, series, validator and Google Sheets checks passed")
 }

@@ -7,6 +7,7 @@ import { ActionError } from "@/lib/action-error"
 import { safePath } from "@/lib/safe-path"
 import { scheduleSheetSync } from "@/lib/sheets"
 import { teamSession } from "@/lib/team-auth"
+import { isStaff } from "@/lib/user-auth"
 
 export { ActionError }
 
@@ -23,6 +24,11 @@ export function adminAction<S extends z.ZodType, T>(
   handler: (input: z.output<S>) => Promise<T>
 ) {
   return guardedAction(schema, async () => false, handler)
+}
+
+/** Admin or inventory manager: stock, issuing and approvals. */
+export function staffAction<S extends z.ZodType, T>(schema: S, handler: (input: z.output<S>) => Promise<T>) {
+  return guardedAction(schema, async () => false, handler, isStaff)
 }
 
 /**
@@ -47,7 +53,8 @@ export function projectAction<S extends z.ZodType, T>(
 function guardedAction<S extends z.ZodType, T>(
   schema: S,
   allowNonAdmin: (input: z.output<S>) => Promise<boolean>,
-  handler: (input: z.output<S>) => Promise<T>
+  handler: (input: z.output<S>) => Promise<T>,
+  privileged: () => Promise<boolean> = isAdmin
 ) {
   // Accepts typed input or raw string form values; zod validates both.
   // Optional `redirectTo` (same-site path) navigates after success in the same round trip,
@@ -55,7 +62,7 @@ function guardedAction<S extends z.ZodType, T>(
   return async (
     raw: (z.input<S> | Record<string, string>) & { redirectTo?: string }
   ): Promise<ActionResult<T>> => {
-    const admin = await isAdmin()
+    const admin = await privileged()
     const parsed = schema.safeParse(raw)
     // Visitors are refused before validation; a signed-in team sees validation errors, then the project check.
     if (!admin && (parsed.success ? !(await allowNonAdmin(parsed.data)) : !(await teamSession()))) {

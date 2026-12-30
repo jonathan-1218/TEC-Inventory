@@ -23,8 +23,34 @@ export async function issuedCounts(tx: Tx): Promise<Map<string, number>> {
   return new Map(rows.map((r) => [r.componentId, r._sum.quantity ?? 0]))
 }
 
-/** Issue units to a member. Run inside a serializable transaction. */
-export async function issue(tx: Tx, input: IssueInput) {
+/** The person a project's parts are booked to: its leader (from the sign-up first, since roles can be renamed). */
+export async function teamLead(tx: Tx, projectId: string) {
+  const account = await tx.account.findUnique({ where: { projectId }, select: { signup: true } })
+  const roll = (account?.signup as { members?: { rollNumber?: string }[] } | undefined)?.members?.[0]?.rollNumber
+  if (roll) {
+    const member = await tx.member.findUnique({ where: { rollNumber: roll } })
+    if (member) return member
+  }
+  const onProject = await tx.projectMember.findFirst({ where: { projectId, roleInProject: "Project Lead" }, select: { member: true } })
+  if (onProject) return onProject.member
+  const inTeam = await tx.teamMember.findFirst({ where: { roleInTeam: "Team Lead", team: { projects: { some: { id: projectId } } } }, select: { member: true } })
+  return inTeam?.member ?? null
+}
+
+async function log(tx: Tx, action: string, issuanceId: string, quantity: number, by: string) {
+  const i = await tx.issuance.findUniqueOrThrow({
+    where: { id: issuanceId },
+    select: { component: { select: { name: true } }, issuedTo: { select: { name: true, rollNumber: true } } },
+  })
+  await tx.issuanceLog.create({
+    data: { action, issuanceId, quantity, by, component: i.component.name, name: i.issuedTo.name, rollNumber: i.issuedTo.rollNumber },
+  })
+}
+
+/** Issue units to a member. Run inside a serializable transaction. A project's parts go to its team leader. */
+export async function issue(tx: Tx, input: IssueInput, by: string) {
+  const lead = input.projectId ? await teamLead(tx, input.projectId) : null
+  if (lead) input = { ...input, issuedToMemberId: lead.id }
   const component = await tx.component.findUnique({ where: { id: input.componentId } })
   if (!component) throw new ActionError("Component not found.")
 
@@ -59,7 +85,9 @@ export async function issue(tx: Tx, input: IssueInput) {
     })
   }
 
-  return tx.issuance.create({ data: input })
+  const created = await tx.issuance.create({ data: input })
+  await log(tx, "Issued", created.id, created.quantity, by)
+  return created
 }
 
 /**
@@ -68,7 +96,7 @@ export async function issue(tx: Tx, input: IssueInput) {
  * record is created for the returned part, so mixed conditions = several returns.
  * Working -> back to available. Damaged -> moves working to damaged. Lost -> leaves inventory.
  */
-export async function returnUnits(tx: Tx, input: ReturnInput) {
+export async function returnUnits(tx: Tx, input: ReturnInput, by: string) {
   const iss = await tx.issuance.findUnique({ where: { id: input.id } })
   if (!iss) throw new ActionError("Issuance not found.")
   if (iss.returnedDate) throw new ActionError("This issuance has already been returned.")
@@ -128,15 +156,18 @@ export async function returnUnits(tx: Tx, input: ReturnInput) {
     }
   }
 
+  await log(tx, `Returned (${input.condition.toLowerCase()})`, closedId, q, by)
+
   return { id: closedId }
 }
 
 /** Move an open issuance's expected return date (the schema already rejects dates before today). */
-export async function extendDue(tx: Tx, { id, expectedReturnDate }: ExtendDueInput) {
+export async function extendDue(tx: Tx, { id, expectedReturnDate }: ExtendDueInput, by: string) {
   const iss = await tx.issuance.findUnique({ where: { id } })
   if (!iss) throw new ActionError("Issuance not found.")
   if (iss.returnedDate) throw new ActionError("This issuance has already been returned.")
   if (expectedReturnDate < iss.issuedDate) throw new ActionError("Expected return can't be before the issue date.")
-  await tx.issuance.update({ where: { id }, data: { expectedReturnDate } })
+  await tx.issuance.update({ where: { id }, data: { expectedReturnDate, extensionAsked: null } })
+  await log(tx, `Due ${expectedReturnDate.toISOString().slice(0, 10)}`, id, iss.quantity, by)
   return { id }
 }

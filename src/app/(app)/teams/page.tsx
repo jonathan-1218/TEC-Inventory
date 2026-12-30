@@ -1,3 +1,4 @@
+import { requireStaff } from "@/lib/user-auth"
 import type { Metadata } from "next"
 import { Plus, UsersRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -14,6 +15,7 @@ export const metadata: Metadata = { title: "Teams" }
 const isLead = (role: string) => role.trim().toLowerCase() === "team lead"
 
 export default async function TeamsPage() {
+  await requireStaff()
   const [admin, teams, activeMembers, snapshot] = await Promise.all([
     isAdmin(),
     db.team.findMany({

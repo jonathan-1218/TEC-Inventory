@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { FormField } from "@/components/form-field"
+import { issueByRegisterNumber } from "@/app/actions/issuances"
 import { requestOwnPart } from "@/app/actions/portal"
 import { requestComponent } from "@/app/actions/requests"
 import { formValues, runAction } from "@/lib/client"
@@ -17,30 +18,34 @@ import { cn } from "@/lib/utils"
 
 export type RequestOption = { id: string; name: string; modelNumber: string | null; quantityAvailable: number }
 
-/** A signed-in project team asking from its portal: the borrower is picked from its members instead of typed in. */
-export type RequestTeam = { projectId: string; members: { id: string; name: string }[] }
+/** A signed-in project team asking from its portal: the parts go to its leader. */
+export type RequestTeam = { projectId: string }
 
-/** Open to everyone: a student picks a component and leaves their details; an admin approves it later. */
-export function RequestDialog({ components, trigger, team }: { components: RequestOption[]; trigger: React.ReactNode; team?: RequestTeam }) {
+/** A logged-in student or team asks for a part, or a manager enters a paper form. */
+export function RequestDialog({ components, trigger, team, paper }: { components: RequestOption[]; trigger: React.ReactNode; team?: RequestTeam; paper?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <p className="eyebrow">{team ? "Your project" : "Students"}</p>
-          <DialogTitle>{team ? "Request a part" : "Request a component"}</DialogTitle>
+          <p className="eyebrow">{paper ? "Paper form" : team ? "Your project" : "Students"}</p>
+          <DialogTitle>{paper ? "Issue from paper form" : team ? "Request a part" : "Request a component"}</DialogTitle>
           <DialogDescription>
-            {team ? "A club admin will approve it and hand it to the person you pick." : "Fill this in and a club officer will approve it and hand it over."}
+            {paper
+              ? "Books an approved form straight to the register number. The student sees it when they sign up."
+              : team
+                ? "Booked to your team leader's register number once approved."
+                : "The inventory manager approves it and hands it over."}
           </DialogDescription>
         </DialogHeader>
-        {open && <RequestForm components={components} team={team} onDone={() => setOpen(false)} />}
+        {open && <RequestForm components={components} team={team} paper={paper} onDone={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function RequestForm({ components, team, onDone }: { components: RequestOption[]; team?: RequestTeam; onDone: () => void }) {
+function RequestForm({ components, team, paper, onDone }: { components: RequestOption[]; team?: RequestTeam; paper?: boolean; onDone: () => void }) {
   const [pending, startTransition] = useTransition()
   const [saveStatus, track] = useActionStatus()
   const [errors, setErrors] = useState<Record<string, string[]>>({})
@@ -52,8 +57,8 @@ function RequestForm({ components, team, onDone }: { components: RequestOption[]
     e.preventDefault()
     const values = { ...formValues(e.currentTarget), componentId }
     startTransition(async () => {
-      const sent = team ? requestOwnPart({ ...values, projectId: team.projectId }) : requestComponent(values)
-      const res = await track(runAction(sent, team ? "Request sent" : "Request sent — an officer will get back to you"))
+      const sent = paper ? issueByRegisterNumber(values as Parameters<typeof issueByRegisterNumber>[0]) : team ? requestOwnPart({ ...values, projectId: team.projectId }) : requestComponent(values)
+      const res = await track(runAction<unknown>(sent, paper ? "Issued" : "Request sent"))
       if (res.ok) onDone()
       else setErrors(res.fieldErrors ?? {})
     })
@@ -62,28 +67,12 @@ function RequestForm({ components, team, onDone }: { components: RequestOption[]
   return (
     <>
       <form id="request-form" onSubmit={onSubmit} className="grid gap-4">
-        {team && (
-          <FormField label="Who will collect it" error={errors.memberId}>
-            <Select name="memberId" defaultValue={team.members[0]?.id} required>
-              <SelectTrigger className="w-full" aria-label="Who will collect it">
-                <SelectValue placeholder="Pick a member" />
-              </SelectTrigger>
-              <SelectContent>
-                {team.members.map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FormField>
-        )}
-        {!team && <FormField label="Full name" htmlFor="req-name" error={errors.name}>
+        {paper && <FormField label="Full name" htmlFor="req-name" error={errors.name}>
           <Input id="req-name" name="name" autoComplete="name" required />
         </FormField>}
-        {!team && <div className="grid gap-4 sm:grid-cols-2">
+        {paper && <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Register no." htmlFor="req-roll" error={errors.rollNumber}>
-            <Input id="req-roll" name="rollNumber" autoCapitalize="characters" required />
+            <Input id="req-roll" name="rollNumber" inputMode="numeric" pattern="\d{12}" maxLength={12} title="12 digits" required />
           </FormField>
           <FormField label="Year" error={errors.yearOfStudy}>
             <Select name="yearOfStudy" required>
@@ -100,7 +89,7 @@ function RequestForm({ components, team, onDone }: { components: RequestOption[]
             </Select>
           </FormField>
         </div>}
-        {!team && <FormField label="Department" htmlFor="req-dept" error={errors.department}>
+        {paper && <FormField label="Department" htmlFor="req-dept" error={errors.department}>
           <Input id="req-dept" name="department" placeholder="e.g. ECE" required />
         </FormField>}
         <div className="grid gap-4 sm:grid-cols-[1fr_5.5rem]">
@@ -144,13 +133,18 @@ function RequestForm({ components, team, onDone }: { components: RequestOption[]
             <Input id="req-qty" name="quantity" type="number" min={1} max={20} defaultValue={1} required />
           </FormField>
         </div>
+        {paper && (
+          <FormField label="Due back" htmlFor="req-due" hint="Blank means 14 days." error={errors.expectedReturnDate}>
+            <Input id="req-due" name="expectedReturnDate" type="date" />
+          </FormField>
+        )}
       </form>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone} disabled={pending}>
           Cancel
         </Button>
         <ParticleButton type="submit" form="request-form" variant="brand" disabled={!componentId} status={saveStatus} pendingLabel="Sending" successLabel="Sent">
-          Send request
+          {paper ? "Issue" : "Send request"}
         </ParticleButton>
       </DialogFooter>
     </>

@@ -1,6 +1,7 @@
 "use server"
 
 import { db } from "@/lib/db"
+import { teamLead } from "@/lib/stock"
 import { ActionError, projectAction } from "@/lib/action"
 import { idSchema, portalMemberRoleSchema, portalPartRequestSchema, portalProjectSchema, portalTeamSchema } from "@/lib/validators"
 
@@ -35,18 +36,16 @@ export const updateOwnMemberRole = projectAction(portalMemberRoleSchema, ownProj
 
 const MAX_OPEN_REQUESTS = 20
 
-/** Ask the club for a part. An admin approves it on the Issuances page, which issues it to that member for this project. */
-export const requestOwnPart = projectAction(portalPartRequestSchema, ownProject, async ({ projectId, memberId, componentId, quantity }) => {
-  const pm = await db.projectMember.findUnique({
-    where: { projectId_memberId: { projectId, memberId } },
-    select: { member: { select: { name: true, rollNumber: true, department: true, yearOfStudy: true } } },
-  })
-  if (!pm) throw new ActionError("Pick someone on your project.")
+/** Ask the club for a part. Once approved it is booked to the team leader's register number. */
+export const requestOwnPart = projectAction(portalPartRequestSchema, ownProject, async ({ projectId, componentId, quantity }) => {
+  const lead = await teamLead(db, projectId)
+  if (!lead) throw new ActionError("Your project has no team leader yet. Ask a club admin.")
+  const { name, rollNumber, department, yearOfStudy } = lead
   if (!(await db.component.findUnique({ where: { id: componentId }, select: { id: true } }))) throw new ActionError("Pick a component from the list.")
   const waiting = await db.componentRequest.findMany({ where: { projectId, rejectedAt: null }, select: { componentId: true } })
   if (waiting.some((w) => w.componentId === componentId)) throw new ActionError("Your team has already asked for this part. Wait for the answer first.")
   if (waiting.length >= MAX_OPEN_REQUESTS) throw new ActionError("Your team has too many requests waiting. Ask a club admin.")
-  await db.componentRequest.create({ data: { ...pm.member, componentId, quantity, projectId } })
+  await db.componentRequest.create({ data: { name, rollNumber, department, yearOfStudy, componentId, quantity, projectId } })
   return { projectId }
 })
 

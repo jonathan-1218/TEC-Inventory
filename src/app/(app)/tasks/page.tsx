@@ -1,3 +1,4 @@
+import { requireStaff } from "@/lib/user-auth"
 import type { Metadata } from "next"
 import { PageHeader } from "@/components/page-header"
 import { TaskTracker, type TrackerFilters, type TrackerProject } from "@/components/tasks/task-tracker"
@@ -12,6 +13,7 @@ const pick = <T extends string>(v: string | string[] | undefined, allowed: reado
   allowed.includes(v as T) ? (v as T) : fallback
 
 export default async function TasksPage(props: PageProps<"/tasks">) {
+  await requireStaff()
   const sp = await props.searchParams
   const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : "")
 

@@ -204,6 +204,8 @@ model Issuance {
   returnedDate       DateTime?
   conditionOnReturn  ReturnCondition?
   notes              String?
+  // Set when the borrower asks to keep it longer; cleared once a manager answers.
+  extensionAsked     DateTime?
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
   component          Component        @relation(fields: [componentId], references: [id], onDelete: Cascade)
@@ -323,4 +325,43 @@ model DesignationOption {
   /// Display order, lowest first.
   rank    Int
   members Member[]
+}
+
+enum LoginRole {
+  STUDENT
+  MANAGER
+}
+
+/**
+ * A personal login: a student (tied to their 12-digit register number, active once a manager approves it) or an
+ * inventory manager (created by an admin). Borrowing is matched by register number, not by this row, so parts issued
+ * from a paper form show up when the student signs up later.
+ */
+model Login {
+  id           String    @id @default(cuid())
+  role         LoginRole @default(STUDENT)
+  email        String    @unique
+  passwordHash String
+  name         String
+  rollNumber   String?   @unique
+  department   String?
+  yearOfStudy  Int?
+  approvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+/** Issuance trail. Names are copied in, so it survives a component or member being deleted. */
+model IssuanceLog {
+  id         String   @id @default(cuid())
+  at         DateTime @default(now())
+  action     String
+  issuanceId String
+  rollNumber String
+  name       String
+  component  String
+  quantity   Int
+  by         String
+
+  @@index([rollNumber, at])
+  @@index([at])
 }

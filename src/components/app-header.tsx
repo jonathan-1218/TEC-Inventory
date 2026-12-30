@@ -9,13 +9,14 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { GlobalSearch } from "@/components/global-search"
-import { useIsAdmin, useLogout, useTeam } from "@/components/admin-context"
+import { useIsAdmin, useLogout, useSignedIn, useTeam } from "@/components/admin-context"
 import { NAV, isNavActive } from "@/components/app-sidebar"
 import { TecLogo } from "@/components/tec-logo"
 
 export function SiteHeader() {
   const admin = useIsAdmin()
   const team = useTeam()
+  const signedIn = useSignedIn()
   const pathname = usePathname()
   const { resolvedTheme, setTheme } = useTheme()
   const [pending, logOut] = useLogout()
@@ -43,16 +44,16 @@ export function SiteHeader() {
       <GlobalSearch />
       <div className="ml-auto flex items-center gap-1.5">
         <SwitchButton size="sm" showLabel={false} theme={resolvedTheme === "dark" ? "dark" : "light"} onThemeChange={setTheme} />
-        {admin || team ? (
+        {admin || team || signedIn ? (
           <Button variant="outline" size="sm" disabled={pending} onClick={logOut}>
             <LogOut />
             <span className="hidden sm:inline">Log out</span>
           </Button>
         ) : (
           <Button variant="outline" size="sm" asChild>
-            <Link href="/team/login">
+            <Link href="/student/login">
               <LogIn />
-              <span className="hidden sm:inline">Team login</span>
+              <span className="hidden sm:inline">Student login</span>
             </Link>
           </Button>
         )}

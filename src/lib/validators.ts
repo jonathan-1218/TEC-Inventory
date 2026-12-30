@@ -48,6 +48,9 @@ const tagList = z.preprocess(
 
 export const idSchema = z.object({ id })
 
+/** College register number: exactly 12 digits. */
+export const registerNumber = z.string().trim().regex(/^\d{12}$/, "Register number must be exactly 12 digits")
+
 // ---------- Components ----------
 
 const componentBase = z.object({
@@ -88,7 +91,7 @@ export const componentUpdateSchema = componentBase.extend({ id }).superRefine(ch
 
 const memberBase = z.object({
   name: reqStr(100),
-  rollNumber: reqStr(40).transform((s) => s.toUpperCase()),
+  rollNumber: registerNumber,
   department: reqStr(80),
   yearOfStudy: int(1).max(6, "Must be 6 or less"),
   designation,
@@ -275,7 +278,6 @@ export const storedSignupSchema = z.object({
   // Optional only so sign-ups stored before team names existed still parse; the form requires it.
   teamName: optStr(80),
   description: optStr(2000),
-  mentorId: id,
   members: z.array(signupMemberSchema).min(1).max(MAX_GROUP),
 })
 export type StoredSignup = z.output<typeof storedSignupSchema>
@@ -286,7 +288,8 @@ export const isCollegeEmail = (e: string) => e.trim().toLowerCase().endsWith(`@$
 const collegeEmail = email.refine(isCollegeEmail, `Use your @${COLLEGE_EMAIL_DOMAIN} email`)
 
 export const signupSchema = storedSignupSchema
-  .extend({ email: collegeEmail, password: z.string().min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`).max(200) })
+  // Stored sign-ups stay lenient (older ones predate the rule); new ones need 12 digits.
+  .extend({ members: z.array(signupMemberSchema.extend({ rollNumber: registerNumber })).min(1).max(MAX_GROUP), email: collegeEmail, password: z.string().min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`).max(200) })
   .superRefine((v, ctx) => {
     const problem = passwordProblems(v.password, personalWords(v.email, v.members))[0]
     if (problem) ctx.addIssue({ code: "custom", path: ["password"], message: problem })
@@ -330,7 +333,7 @@ export const portalProjectSchema = z
 
 export const portalTeamSchema = z.object({ projectId: id, name: reqStr(80), description: optStr(1000) })
 /** A team asks for a part from its portal; the borrower is one of the project's own members. */
-export const portalPartRequestSchema = z.object({ projectId: id, memberId: id, componentId: id, quantity: int(1).max(20, "Ask for 20 or fewer") })
+export const portalPartRequestSchema = z.object({ projectId: id, componentId: id, quantity: int(1).max(20, "Ask for 20 or fewer") })
 export const portalMemberRoleSchema = z.object({ projectId: id, memberId: id, roleInProject: reqStr(60) })
 
 export const changePasswordSchema = z.object({
@@ -339,12 +342,6 @@ export const changePasswordSchema = z.object({
 })
 
 export const teamLoginSchema = z.object({ email, password: z.string().min(1, "Enter your password").max(200) })
-
-export const mentorSchema = z.object({
-  name: reqStr(100),
-  designation: reqStr(80),
-  department: optStr(80),
-})
 
 // ---------- Goals ----------
 
@@ -360,14 +357,28 @@ export const goalSchema = z
     }
   })
 
-/** Public "request a component" form (a student, not a logged-in member). */
-export const componentRequestSchema = z.object({
-  name: reqStr(80),
-  department: reqStr(80),
-  rollNumber: reqStr(40).transform((s) => s.toUpperCase()),
-  yearOfStudy: int(1).max(6, "Must be 6 or less"),
-  componentId: id,
-  quantity: int(1).max(20, "Ask for 20 or fewer"),
+/** A logged-in student asks for a part; who they are comes from their account. */
+export const componentRequestSchema = z.object({ componentId: id, quantity: int(1).max(20, "Ask for 20 or fewer") })
+
+const borrower = { name: reqStr(80), rollNumber: registerNumber, department: reqStr(80), yearOfStudy: int(1).max(6, "Must be 6 or less") }
+
+/** Inventory manager entering an approved paper form. */
+export const paperIssueSchema = z.object({ ...borrower, componentId: id, quantity: int(1).max(20, "20 or fewer"), expectedReturnDate: optDate })
+export const studentSignupSchema = z
+  .object({ ...borrower, email: collegeEmail, password: z.string().min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`).max(200) })
+  .superRefine((v, ctx) => {
+    const problem = passwordProblems(v.password, personalWords(v.email, [v]))[0]
+    if (problem) ctx.addIssue({ code: "custom", path: ["password"], message: problem })
+  })
+export const managerSchema = z
+  .object({ name: reqStr(80), email, password: z.string().min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`).max(200) })
+  .superRefine((v, ctx) => {
+    const problem = passwordProblems(v.password, personalWords(v.email, []))[0]
+    if (problem) ctx.addIssue({ code: "custom", path: ["password"], message: problem })
+  })
+export const askExtensionSchema = z.object({
+  id,
+  expectedReturnDate: dateStr.refine((d) => d > todayNoonUTC(), "Pick a later date"),
 })
 
 export type IssueInput = z.output<typeof issueSchema>

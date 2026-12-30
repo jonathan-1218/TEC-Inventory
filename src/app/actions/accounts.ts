@@ -2,16 +2,14 @@
 
 import { cookies } from "next/headers"
 import { revalidatePath } from "next/cache"
-import { z } from "zod"
 import { db } from "@/lib/db"
-import { ActionError, adminAction, errorMessage, type ActionResult } from "@/lib/action"
+import { ActionError, adminAction, errorMessage, staffAction, type ActionResult } from "@/lib/action"
 import { TEAM_COOKIE, hashPassword, sessionValue, teamSession, verifyPassword } from "@/lib/team-auth"
 import { MINUTE, allowAll, clearLimit, clientIp } from "@/lib/throttle"
 import { passwordProblems } from "@/lib/password-strength"
 import {
   changePasswordSchema,
   idSchema,
-  mentorSchema,
   personalWords,
   resetPasswordSchema,
   signupSchema,
@@ -36,8 +34,6 @@ export async function signUp(raw: SignupInput): Promise<ActionResult> {
   }
   const { email, password, ...signup } = parsed.data
   try {
-    const mentor = await db.mentor.findUnique({ where: { id: signup.mentorId }, select: { id: true } })
-    if (!mentor) return { ok: false, error: "Pick a mentor from the list." }
     if (!signup.teamName) return { ok: false, error: "Give your team a name." }
     if (await db.team.findFirst({ where: { name: { equals: signup.teamName, mode: "insensitive" } }, select: { id: true } })) {
       return { ok: false, error: "A team with this name already exists. Pick another name." }
@@ -126,13 +122,12 @@ export async function changeOwnPassword(raw: { current: string; password: string
 }
 
 /** Turns a pending sign-up into a Project with its Members (existing register numbers are reused, not edited). */
-export const approveAccount = adminAction(idSchema, async ({ id }) => {
+export const approveAccount = staffAction(idSchema, async ({ id }) => {
   return db.$transaction(async (tx) => {
     const account = await tx.account.findUnique({ where: { id } })
     if (!account) throw new ActionError("This sign-up no longer exists.")
     if (account.approvedAt) throw new ActionError("Already approved.")
     const s = storedSignupSchema.parse(account.signup)
-    const mentor = await tx.mentor.findUnique({ where: { id: s.mentorId }, select: { id: true } })
 
     const memberIds: string[] = []
     for (const [i, m] of s.members.entries()) {
@@ -166,7 +161,6 @@ export const approveAccount = adminAction(idSchema, async ({ id }) => {
         teamId: team.id,
         title: s.title,
         description: s.description,
-        mentorId: mentor?.id ?? null,
         techStack: { languages: [], frameworks: [], hardware: [], tools: [], cloud: [] },
         status: "PLANNING",
         startDate: new Date(),
@@ -181,7 +175,7 @@ export const approveAccount = adminAction(idSchema, async ({ id }) => {
 })
 
 /** Rejects a pending sign-up, or revokes an approved login (the project and its data stay). */
-export const deleteAccount = adminAction(idSchema, async ({ id }) => {
+export const deleteAccount = staffAction(idSchema, async ({ id }) => {
   await db.account.delete({ where: { id } })
   return { id }
 })
@@ -199,21 +193,5 @@ export const resetTeamPassword = adminAction(resetPasswordSchema, async ({ id, p
   if (problem) throw new ActionError(problem)
   await db.account.update({ where: { id }, data: { passwordHash: await hashPassword(password) } })
   await clearLimit(`team-login:email:${account.email}`)
-  return { id }
-})
-
-export const createMentor = adminAction(mentorSchema, async (data) => {
-  const m = await db.mentor.create({ data })
-  return { id: m.id }
-})
-
-export const updateMentor = adminAction(mentorSchema.extend({ id: z.string().min(1) }), async ({ id, ...data }) => {
-  await db.mentor.update({ where: { id }, data })
-  return { id }
-})
-
-export const deleteMentor = adminAction(idSchema, async ({ id }) => {
-  // Projects keep going without a mentor (mentorId is set to null).
-  await db.mentor.delete({ where: { id } })
   return { id }
 })

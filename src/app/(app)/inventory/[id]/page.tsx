@@ -1,3 +1,4 @@
+import { requireStaff } from "@/lib/user-auth"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -30,6 +31,7 @@ export async function generateMetadata(props: PageProps<"/inventory/[id]">): Pro
 }
 
 export default async function ComponentPage(props: PageProps<"/inventory/[id]">) {
+  await requireStaff()
   const { id } = await props.params
   const { range, days } = parseRange((await props.searchParams).range, "90d")
   const [c, options, issuances, usages, history, admin] = await Promise.all([

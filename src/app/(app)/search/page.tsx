@@ -1,3 +1,4 @@
+import { requireStaff } from "@/lib/user-auth"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowUpRight, Boxes, FolderKanban, Search, User } from "lucide-react"
@@ -32,6 +33,7 @@ function Highlight({ text, q }: { text: string; q: string }) {
 }
 
 export default async function SearchPage(props: PageProps<"/search">) {
+  await requireStaff()
   const { q } = await props.searchParams
   const query = typeof q === "string" ? q.slice(0, 100).trim() : ""
   const results = await searchAll(query, 50)

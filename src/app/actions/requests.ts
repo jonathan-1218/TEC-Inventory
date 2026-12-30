@@ -2,48 +2,46 @@
 
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
-import { ActionError, adminAction, errorMessage, type ActionResult } from "@/lib/action"
+import { ActionError, errorMessage, staffAction, type ActionResult } from "@/lib/action"
 import { todayNoonUTC } from "@/lib/dates"
 import { issue } from "@/lib/stock"
-import { MINUTE, allowAll, clientIp } from "@/lib/throttle"
+import { actorName, userSession } from "@/lib/user-auth"
 import { componentRequestSchema, idSchema, type IssueInput } from "@/lib/validators"
 
 const LOAN_DAYS = 14
-const MAX_PENDING = 300
+const MAX_OPEN = 10
 
-/** Public: a student asks for a component. Nothing is issued until an admin approves it. */
+/** A logged-in student asks for a part under their own register number. Nothing is issued until it's approved. */
 export async function requestComponent(raw: Record<string, string>): Promise<ActionResult> {
+  const user = await userSession()
+  if (user?.role !== "STUDENT" || !user.rollNumber || !user.department || !user.yearOfStudy) {
+    return { ok: false, error: "Log in as a student to request parts." }
+  }
   const parsed = componentRequestSchema.safeParse(raw)
-  if (!parsed.success) {
-    const fieldErrors: Record<string, string[]> = {}
-    for (const i of parsed.error.issues) (fieldErrors[i.path.join(".") || "_form"] ??= []).push(i.message)
-    return { ok: false, error: parsed.error.issues[0].message, fieldErrors }
-  }
-  const ip = await clientIp()
-  if (!(await allowAll([[`request:ip:${ip}`, 5, 60 * MINUTE], ["request:all", 100, 60 * MINUTE]]))) {
-    return { ok: false, error: "Too many requests right now. Please try again later." }
-  }
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
   try {
-    const d = parsed.data
-    if (!(await db.component.findUnique({ where: { id: d.componentId }, select: { id: true } }))) {
+    const { componentId, quantity } = parsed.data
+    const { name, rollNumber, department, yearOfStudy } = user
+    if (!(await db.component.findUnique({ where: { id: componentId }, select: { id: true } }))) {
       return { ok: false, error: "Pick a component from the list." }
     }
-    if ((await db.componentRequest.count({ where: { rejectedAt: null } })) >= MAX_PENDING) {
-      return { ok: false, error: "The request list is full. Please ask a club officer." }
+    if ((await db.componentRequest.count({ where: { rollNumber, rejectedAt: null } })) >= MAX_OPEN) {
+      return { ok: false, error: "You have too many requests waiting." }
     }
-    if (await db.componentRequest.count({ where: { rollNumber: d.rollNumber, componentId: d.componentId, rejectedAt: null } })) {
-      return { ok: false, error: "You've already requested this component. An officer will get back to you." }
+    if (await db.componentRequest.count({ where: { rollNumber, componentId, rejectedAt: null } })) {
+      return { ok: false, error: "You've already requested this component." }
     }
-    await db.componentRequest.create({ data: d })
+    await db.componentRequest.create({ data: { name, rollNumber, department, yearOfStudy, componentId, quantity } })
   } catch (e) {
     return { ok: false, error: errorMessage(e) }
   }
-  revalidatePath("/issuances")
+  revalidatePath("/", "layout")
   return { ok: true, data: undefined }
 }
 
 /** Admin: issue the requested units for 14 days (a new register number is kept as a guest borrower, not a club member). */
-export const approveRequest = adminAction(idSchema, async ({ id }) => {
+export const approveRequest = staffAction(idSchema, async ({ id }) => {
+  const by = await actorName()
   return db.$transaction(
     async (tx) => {
       const r = await tx.componentRequest.findUnique({ where: { id } })
@@ -63,7 +61,7 @@ export const approveRequest = adminAction(idSchema, async ({ id }) => {
         expectedReturnDate: new Date(issued.getTime() + LOAN_DAYS * 86_400_000),
         notes: "Requested online",
       }
-      await issue(tx, input)
+      await issue(tx, input, by)
       await tx.componentRequest.delete({ where: { id } })
       return { id }
     },
@@ -71,9 +69,8 @@ export const approveRequest = adminAction(idSchema, async ({ id }) => {
   )
 })
 
-/** A team's request is kept as "declined" so its portal can show the outcome; a public one is just removed. */
-export const rejectRequest = adminAction(idSchema, async ({ id }) => {
-  await db.componentRequest.updateMany({ where: { id, projectId: { not: null } }, data: { rejectedAt: new Date() } })
-  await db.componentRequest.deleteMany({ where: { id, projectId: null } })
+/** Kept as "declined" so the student or team can see the outcome until they dismiss it. */
+export const rejectRequest = staffAction(idSchema, async ({ id }) => {
+  await db.componentRequest.updateMany({ where: { id }, data: { rejectedAt: new Date() } })
   return { id }
 })

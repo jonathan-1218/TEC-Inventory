@@ -29,7 +29,7 @@ import {
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { useIsAdmin } from "@/components/admin-context"
+import { useIsStaff } from "@/components/admin-context"
 import { CategoryBadge, StockBadge } from "@/components/badges"
 import { ConfirmDelete } from "@/components/confirm-delete"
 import { EmptyState } from "@/components/empty-state"
@@ -313,7 +313,7 @@ export function InventoryTable({
 }
 
 export function AddComponentButton() {
-  const isAdmin = useIsAdmin()
+  const isAdmin = useIsStaff()
   if (!isAdmin) return null
   return (
     <ComponentFormDialog
@@ -337,7 +337,7 @@ function RowActions({
   options: SelectOptions
   issuances: OpenIssuance[]
 }) {
-  const isAdmin = useIsAdmin()
+  const isAdmin = useIsStaff()
   // Dialogs live outside the menu (which unmounts on close), so their open state lives here.
   const [dialog, setDialog] = useState<RowDialog>(null)
   const openChange = (d: RowDialog) => (open: boolean) => setDialog(open ? d : null)
