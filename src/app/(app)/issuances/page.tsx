@@ -1,7 +1,9 @@
+import { isStaff, requireStaff } from "@/lib/user-auth"
 import type { Metadata } from "next"
 import { Download, HandHelping, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { AdminOnly } from "@/components/admin-context"
+import { StaffOnly } from "@/components/admin-context"
+import { ExtensionPanel } from "@/components/issuances/extension-panel"
 import { IssueDialog } from "@/components/issue-dialog"
 import { PageHeader } from "@/components/page-header"
 import { RequestDialog } from "@/components/issuances/request-dialog"
@@ -9,7 +11,6 @@ import { RequestsPanel } from "@/components/issuances/requests-panel"
 import { Readout } from "@/components/issuances/readout"
 import { IssuancesView, type IssuanceRow } from "@/components/issuances/issuances-view"
 import { getCheckoutSeries } from "@/lib/analytics"
-import { isAdmin } from "@/lib/auth"
 import { daysOverdue, formatDate } from "@/lib/dates"
 import { db } from "@/lib/db"
 import { getComponentsWithStock, getSelectOptions } from "@/lib/queries"
@@ -20,8 +21,9 @@ export const metadata: Metadata = { title: "Issuances" }
 const DUE_SOON_DAYS = 3
 
 export default async function IssuancesPage(props: PageProps<"/issuances">) {
+  await requireStaff()
   const { q } = await props.searchParams
-  const admin = await isAdmin()
+  const admin = await isStaff()
   const [issuances, options, series, stock, requests] = await Promise.all([
     db.issuance.findMany({
       include: {
@@ -58,18 +60,19 @@ export default async function IssuancesPage(props: PageProps<"/issuances">) {
         title="Issuances"
         description="Who has what, and what's due back."
       >
-        <AdminOnly>
+        <StaffOnly>
           <Button variant="outline" asChild>
             <a href="/api/export/issuances" download>
               <Download /> Export CSV
             </a>
           </Button>
-        </AdminOnly>
+        </StaffOnly>
         <RequestDialog
           components={stock.map((c) => ({ id: c.id, name: c.name, modelNumber: c.modelNumber, quantityAvailable: c.quantityAvailable }))}
+          paper
           trigger={
-            <Button variant={options ? "outline" : "brand"}>
-              <HandHelping /> Request a component
+            <Button variant="outline">
+              <HandHelping /> Issue from paper form
             </Button>
           }
         />
@@ -125,6 +128,18 @@ export default async function IssuancesPage(props: PageProps<"/issuances">) {
           project: r.project?.title ?? null,
           available: available.get(r.componentId) ?? 0,
         }))}
+      />
+
+      <ExtensionPanel
+        asks={open
+          .filter((r) => r.extensionAsked)
+          .map((r) => ({
+            id: r.id,
+            who: `${r.issuedTo.name} · ${r.issuedTo.rollNumber}`,
+            what: `${r.quantity} × ${r.component.name}`,
+            until: formatDate(r.extensionAsked),
+            date: r.extensionAsked!.toISOString().slice(0, 10),
+          }))}
       />
 
       <IssuancesView

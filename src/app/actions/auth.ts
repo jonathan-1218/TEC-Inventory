@@ -4,6 +4,7 @@ import { cookies } from "next/headers"
 import { revalidatePath } from "next/cache"
 import { ADMIN_COOKIE, checkPassword } from "@/lib/auth"
 import { TEAM_COOKIE } from "@/lib/team-auth"
+import { USER_COOKIE } from "@/lib/user-auth"
 import { MINUTE, allowAll, clearLimit, clientIp } from "@/lib/throttle"
 import { matchTotp } from "@/lib/totp"
 import { db } from "@/lib/db"
@@ -48,6 +49,7 @@ export async function logout(): Promise<ActionResult> {
   const jar = await cookies()
   jar.delete(ADMIN_COOKIE)
   jar.delete(TEAM_COOKIE)
+  jar.delete(USER_COOKIE)
   revalidatePath("/", "layout")
   return { ok: true, data: undefined }
 }

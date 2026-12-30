@@ -19,7 +19,6 @@ export default async function TeamSettingsPage() {
         title: true, description: true, status: true, startDate: true, targetDate: true, techStack: true, createdAt: true,
         goalPercent: true, goalDate: true,
         team: { select: { name: true, description: true } },
-        mentor: { select: { name: true, designation: true, department: true } },
         members: { select: { roleInProject: true, member: { select: { id: true, name: true } } }, orderBy: { member: { name: "asc" } } },
       },
     }),
@@ -43,11 +42,6 @@ export default async function TeamSettingsPage() {
         {
           title: "Set by the club",
           rows: [
-            {
-              id: "mentor",
-              label: "Mentor",
-              detail: project.mentor ? `${project.mentor.name}${project.mentor.designation ? `, ${project.mentor.designation}` : ""}` : "Not assigned",
-            },
             {
               id: "goal",
               label: "Progress goal",

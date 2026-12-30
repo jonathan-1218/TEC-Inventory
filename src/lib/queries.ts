@@ -2,6 +2,7 @@ import { cache } from "react"
 import type { Component } from "@prisma/client"
 import { db } from "@/lib/db"
 import { isAdmin } from "@/lib/auth"
+import { isStaff } from "@/lib/user-auth"
 import { issuedCount, issuedCounts } from "@/lib/stock"
 import { stockStatus, type StockStatus } from "@/lib/labels"
 
@@ -87,16 +88,16 @@ export async function searchAll(query: string, limit = 8): Promise<SearchResult[
     fields.some((f) => f?.toLowerCase().includes(q))
 
   // Emails are private: only admins can find members by email (no enumeration by visitors).
-  const admin = await isAdmin()
+  const [admin, staff] = await Promise.all([isAdmin(), isStaff()])
   const [components, projects, members] = await Promise.all([
     db.component.findMany({
       take: SCAN_CAP,
       select: { id: true, name: true, modelNumber: true, location: true, category: true, description: true },
     }),
-    db.project.findMany({ take: SCAN_CAP, select: { id: true, title: true, description: true, status: true, techStack: true } }),
+    db.project.findMany({ take: staff ? SCAN_CAP : 0, select: { id: true, title: true, description: true, status: true, techStack: true } }),
     db.member.findMany({
       where: { guest: false },
-      take: SCAN_CAP,
+      take: staff ? SCAN_CAP : 0,
       select: { id: true, name: true, rollNumber: true, email: true, department: true },
     }),
   ])

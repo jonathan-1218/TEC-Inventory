@@ -1,3 +1,4 @@
+import { requireStaff } from "@/lib/user-auth"
 import type { Metadata } from "next"
 import { Download, Plus, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -12,6 +13,7 @@ import { isAdmin } from "@/lib/auth"
 export const metadata: Metadata = { title: "Members" }
 
 export default async function MembersPage() {
+  await requireStaff()
   const members = await db.member.findMany({
     where: { guest: false },
     include: {

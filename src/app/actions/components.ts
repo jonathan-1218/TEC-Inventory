@@ -1,16 +1,16 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { ActionError, adminAction } from "@/lib/action"
+import { ActionError, staffAction } from "@/lib/action"
 import { issuedCount } from "@/lib/stock"
 import { componentCreateSchema, componentUpdateSchema, idSchema } from "@/lib/validators"
 
-export const createComponent = adminAction(componentCreateSchema, async (data) => {
+export const createComponent = staffAction(componentCreateSchema, async (data) => {
   const c = await db.component.create({ data })
   return { id: c.id }
 })
 
-export const updateComponent = adminAction(componentUpdateSchema, async ({ id, ...data }) => {
+export const updateComponent = staffAction(componentUpdateSchema, async ({ id, ...data }) => {
   return db.$transaction(
     async (tx) => {
       const issued = await issuedCount(tx, id)
@@ -26,7 +26,7 @@ export const updateComponent = adminAction(componentUpdateSchema, async ({ id, .
   )
 })
 
-export const deleteComponent = adminAction(idSchema, async ({ id }) => {
+export const deleteComponent = staffAction(idSchema, async ({ id }) => {
   const open = await db.issuance.count({ where: { componentId: id, returnedDate: null } })
   if (open > 0) {
     throw new ActionError(

@@ -1,3 +1,4 @@
+import { requireStaff } from "@/lib/user-auth"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -27,6 +28,7 @@ const CLOSED = ["COMPLETED", "DROPPED"]
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 
 export default async function TeamPage(props: PageProps<"/teams/[id]">) {
+  await requireStaff()
   const { id } = await props.params
   const todayDate = todayNoonUTC()
   const today = toDateInput(todayDate)

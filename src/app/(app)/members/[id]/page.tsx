@@ -1,3 +1,4 @@
+import { requireStaff } from "@/lib/user-auth"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -58,6 +59,7 @@ const PRIORITY_RANK = { HIGH: 0, MEDIUM: 1, LOW: 2 } as const
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`
 
 export default async function MemberPage(props: PageProps<"/members/[id]">) {
+  await requireStaff()
   const { id } = await props.params
   const admin = await isAdmin() // cookie check, no DB round trip
   const roles = designationMap(await getDesignations())

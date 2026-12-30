@@ -10,7 +10,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useIsAdmin } from "@/components/admin-context"
+import { useIsStaff } from "@/components/admin-context"
 import { ConditionBadge, IssuanceStatusBadge } from "@/components/badges"
 import { EmptyState } from "@/components/empty-state"
 import { ReturnDialog } from "@/components/return-dialog"
@@ -26,6 +26,7 @@ export type IssuanceRow = {
   returnedDate: Date | null
   conditionOnReturn: ReturnCondition | null
   notes: string | null
+  extensionAsked: Date | null
   /** Days until the expected return (0 = today, < 0 = overdue); null without a due date. Computed on the server. */
   daysLeft: number | null
   /** > 0 when open and past the expected return date. */
@@ -295,7 +296,7 @@ function DueCell({ r, dueSoonDays }: { r: IssuanceRow; dueSoonDays: number }) {
 }
 
 function OpenTable({ rows, dueSoonDays }: { rows: IssuanceRow[]; dueSoonDays: number }) {
-  const admin = useIsAdmin()
+  const admin = useIsStaff()
   return (
     <div className="bg-card overflow-hidden rounded-xl border">
       <Table className={TABLE}>

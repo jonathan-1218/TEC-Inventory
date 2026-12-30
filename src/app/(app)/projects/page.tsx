@@ -1,3 +1,4 @@
+import { requireStaff } from "@/lib/user-auth"
 import type { Metadata } from "next"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -15,6 +16,7 @@ export const metadata: Metadata = { title: "Projects" }
 const VIEWS: View[] = ["grid", "board", "roadmap"]
 
 export default async function ProjectsPage(props: PageProps<"/projects">) {
+  await requireStaff()
   const { view: viewParam, status: statusParam, new: newParam } = await props.searchParams
   const view: View = VIEWS.includes(viewParam as View) ? (viewParam as View) : "grid"
   // Deep links: the dashboard's "N projects moving" (?status=IN_PROGRESS), ⌘K "New project" (?new=1).

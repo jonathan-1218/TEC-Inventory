@@ -23,7 +23,6 @@ export default async function TeamOverviewPage() {
         id: true, title: true, description: true, status: true, progressPercent: true, startDate: true, createdAt: true,
         goalPercent: true, goalDate: true, targetDate: true,
         team: { select: { name: true } },
-        mentor: { select: { name: true, designation: true, department: true } },
         members: { select: { roleInProject: true, member: { select: { id: true, name: true, department: true } } } },
         tasks: { select: { id: true, title: true, status: true, priority: true, dueDate: true, assignee: { select: { name: true } } } },
         progressUpdates: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1, include: { updatedBy: { select: { name: true } } } },
@@ -70,12 +69,6 @@ export default async function TeamOverviewPage() {
             <h1 className="font-display text-3xl leading-[1.05] font-extrabold tracking-[-0.02em] text-balance sm:text-5xl">{project.title}</h1>
             <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
               <ProjectStatusBadge status={project.status} />
-              {project.mentor && (
-                <span>
-                  Mentor · <span className="text-foreground font-medium">{project.mentor.name}</span>
-                  {project.mentor.designation && `, ${project.mentor.designation}`}
-                </span>
-              )}
               {project.targetDate && (
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarClock className="size-3.5" /> Target {formatDate(project.targetDate)}
@@ -184,7 +177,7 @@ export default async function TeamOverviewPage() {
             </div>
           ) : (
             <p className="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
-              No updates yet. Tell your mentor what you have done so far.
+              No updates yet. Post what you have done so far.
             </p>
           )}
         </section>

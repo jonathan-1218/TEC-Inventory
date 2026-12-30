@@ -2,7 +2,7 @@
 
 import { useTransition } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { LogOut } from "lucide-react"
 import { useTheme } from "next-themes"
 import SwitchButton from "@/components/ui/switch-button"
@@ -24,6 +24,7 @@ const NAV = {
 /** The project-team portal's top bar: its own navigation, no club sidebar. */
 export function PortalHeader({ team }: { team: { projectTitle: string } | null }) {
   const router = useRouter()
+  const pathname = usePathname()
   const { resolvedTheme, setTheme } = useTheme()
   const [pending, start] = useTransition()
 
@@ -32,7 +33,7 @@ export function PortalHeader({ team }: { team: { projectTitle: string } | null }
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-3 px-4 md:px-6">
         <Link href={team ? "/team" : "/team/login"} aria-label="TEC project teams" className="flex shrink-0 items-center gap-3">
           <TecLogo height={26} />
-          <span className="eyebrow border-l pl-3 max-sm:hidden">Project teams</span>
+          <span className="eyebrow border-l pl-3 max-sm:hidden">{pathname.startsWith("/student") ? "Students" : "Project teams"}</span>
         </Link>
 
         {team && <MorphicNavbar items={NAV} className="ml-2 p-0 max-md:hidden" />}

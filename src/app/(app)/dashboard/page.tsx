@@ -1,3 +1,4 @@
+import { requireStaff } from "@/lib/user-auth"
 import { Suspense } from "react"
 import type { Metadata } from "next"
 import { parseRange, type Range } from "@/components/charts"
@@ -16,6 +17,7 @@ export const metadata: Metadata = { title: "Dashboard" }
 // Every panel is its own async server component inside <Suspense>: they all start fetching at once and stream in as
 // they finish, instead of the page waiting for the slowest query (~130 ms per round trip on the hosted database).
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
+  await requireStaff()
   const [{ range }, admin] = await Promise.all([searchParams, isAdmin()])
 
   return (

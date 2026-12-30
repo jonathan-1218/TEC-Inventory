@@ -47,7 +47,7 @@ export default async function TeamPartsPage() {
         </div>
         <RequestDialog
           components={stock.map((c) => ({ id: c.id, name: c.name, modelNumber: c.modelNumber, quantityAvailable: c.quantityAvailable }))}
-          team={{ projectId, members: project.members.filter((m) => m.member.isActive).map((m) => ({ id: m.memberId, name: m.member.name })) }}
+          team={{ projectId }}
           trigger={
             <Button variant="brand">
               <HandHelping /> Request a part

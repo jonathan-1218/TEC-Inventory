@@ -5,6 +5,8 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   ArrowLeftRight,
+  Backpack,
+  History,
   Boxes,
   FolderKanban,
   LayoutDashboard,
@@ -30,7 +32,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { useIsAdmin, useLogout, useTeam } from "@/components/admin-context"
+import { useIsAdmin, useIsStaff, useLogout, useSignedIn, useTeam } from "@/components/admin-context"
 import { TecLogo } from "@/components/tec-logo"
 import mark from "@/assets/tec-mark.png"
 import { cn } from "@/lib/utils"
@@ -45,7 +47,10 @@ export const NAV = [
   { href: "/members", label: "Members", icon: Users, group: "People" },
 ]
 /** Shown only to the matching viewer. */
-const ADMIN_NAV = { href: "/accounts", label: "Sign-ups & goals", icon: UserCheck, group: "People" }
+const ADMIN_NAV = { href: "/accounts", label: "Sign-ups & approvals", icon: UserCheck, group: "People" }
+const TRAIL_NAV = { href: "/trail", label: "Issuance trail", icon: History, group: "Stock" }
+const STUDENT_NAV = { href: "/student", label: "My components", icon: Backpack, group: "You" }
+const PUBLIC_PAGES = ["/inventory"]
 const TEAM_NAV = { href: "/team", label: "Team portal", icon: Rocket, group: "Your team" }
 
 // "/" inside the app shell is the dashboard: its subdomain serves it at the root (next.config.ts).
@@ -56,9 +61,14 @@ export function AppSidebar() {
   const pathname = usePathname()
   const admin = useIsAdmin()
   const team = useTeam()
+  const staff = useIsStaff()
+  const signedIn = useSignedIn()
   const [pending, logOut] = useLogout()
   const { setOpenMobile } = useSidebar()
-  const nav = [...(team ? [TEAM_NAV] : []), ...NAV, ...(admin ? [ADMIN_NAV] : [])]
+  const nav = [
+    ...(team ? [TEAM_NAV] : []),
+    ...(staff ? [...NAV, TRAIL_NAV, ADMIN_NAV] : [STUDENT_NAV, ...NAV.filter((n) => PUBLIC_PAGES.includes(n.href))]),
+  ]
   const groups = [...new Set(nav.map((n) => n.group))]
   const close = () => setOpenMobile(false)
 
@@ -111,30 +121,30 @@ export function AppSidebar() {
                 aria-hidden
                 className={cn(
                   "size-2 shrink-0 rounded-full",
-                  admin || team ? "bg-brand shadow-[0_0_0_3px_color-mix(in_oklab,var(--brand)_22%,transparent)]" : "ring-muted-foreground ring-1 ring-inset"
+                  staff || team || signedIn ? "bg-brand shadow-[0_0_0_3px_color-mix(in_oklab,var(--brand)_22%,transparent)]" : "ring-muted-foreground ring-1 ring-inset"
                 )}
               />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-medium">
-                  {admin ? "Admin mode" : team ? team.projectTitle : "Read-only"}
+                  {admin ? "Admin mode" : staff ? "Inventory manager" : team ? team.projectTitle : signedIn ? "Student" : "Read-only"}
                 </span>
                 <span className="text-muted-foreground block truncate text-[11px]">
-                  {admin ? "Edits enabled" : team ? "Team login · your project only" : "Log in to make changes"}
+                  {admin ? "Edits enabled" : staff ? "Stock and approvals" : team ? "Team login · your project only" : signedIn ? "Your components" : "Log in to borrow"}
                 </span>
               </span>
             </div>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            {admin || team ? (
+            {admin || team || signedIn ? (
               <SidebarMenuButton tooltip="Log out" disabled={pending} onClick={logOut}>
                 <LogOut />
                 <span>Log out</span>
               </SidebarMenuButton>
             ) : (
-              <SidebarMenuButton asChild tooltip="Team login">
-                <Link href="/team/login" onClick={close}>
+              <SidebarMenuButton asChild tooltip="Student login">
+                <Link href="/student/login" onClick={close}>
                   <LogIn />
-                  <span>Team login</span>
+                  <span>Student login</span>
                 </Link>
               </SidebarMenuButton>
             )}

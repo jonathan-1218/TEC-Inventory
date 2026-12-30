@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { GraduationCap, Inbox, KeyRound } from "lucide-react"
+import { Inbox, KeyRound } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { EmptyState } from "@/components/empty-state"
@@ -14,26 +14,28 @@ import { GoalDialog } from "@/components/projects/goal-dialog"
 import { getClubGoal } from "@/lib/goals"
 import { toDateInput } from "@/lib/dates"
 import { DesignationDialog } from "@/components/designation-dialog"
-import { ApproveButtons, MentorDialog, RemoveDesignation, RemoveLogin, RemoveMentor, ResetPassword } from "./controls"
+import { ApproveButtons, RemoveDesignation, RemoveLogin, ResetPassword } from "./controls"
+import { Managers, StudentAccounts } from "./people"
+import { isStaff } from "@/lib/user-auth"
 
-export const metadata: Metadata = { title: "Sign-ups, mentors & goals" }
+export const metadata: Metadata = { title: "Sign-ups & approvals" }
 
 export default async function AccountsPage() {
-  if (!(await isAdmin())) {
-    return <EmptyState icon={KeyRound} title="Admins only" description="Log in as a club admin to review sign-ups." />
+  const admin = await isAdmin()
+  if (!(await isStaff())) {
+    return <EmptyState icon={KeyRound} title="Staff only" description="Log in as a club admin or inventory manager to review sign-ups." />
   }
-  const [accounts, mentors, club, designations, roleUse] = await Promise.all([
+  const [accounts, club, designations, roleUse, logins] = await Promise.all([
     db.account.findMany({
       select: { id: true, email: true, signup: true, approvedAt: true, createdAt: true, project: { select: { id: true, title: true } } },
       orderBy: { createdAt: "desc" },
     }),
-    db.mentor.findMany({ include: { _count: { select: { projects: true } } }, orderBy: { name: "asc" } }),
     getClubGoal(),
     getDesignations(),
     db.member.groupBy({ by: ["designation"], _count: true }),
+    db.login.findMany({ orderBy: { createdAt: "desc" } }),
   ])
   const usedBy = new Map(roleUse.map((r) => [r.designation, r._count]))
-  const mentorName = new Map(mentors.map((m) => [m.id, `${m.name} · ${m.designation}`]))
   const pending = accounts.filter((a) => !a.approvedAt)
   const approved = accounts.filter((a) => a.approvedAt)
 
@@ -41,14 +43,15 @@ export default async function AccountsPage() {
     <div className="grid grid-cols-1 gap-6">
       <PageHeader
         eyebrow="People · Admin"
-        title="Sign-ups, mentors & goals"
+        title="Sign-ups & approvals"
         description={
           <span className="font-mono text-xs tabular-nums">
-            {pending.length} waiting · {approved.length} team logins · {mentors.length} mentors
+            {pending.length} waiting · {approved.length} team logins
           </span>
         }
       />
 
+      {admin && (
       <Card>
         <CardHeader>
           <p className="eyebrow">Club-wide goal</p>
@@ -69,6 +72,10 @@ export default async function AccountsPage() {
           </div>
         </CardHeader>
       </Card>
+      )}
+
+      <StudentAccounts students={logins.filter((l) => l.role === "STUDENT")} />
+      {admin && <Managers managers={logins.filter((l) => l.role === "MANAGER")} />}
 
       <Card>
         <CardHeader className="border-b">
@@ -93,7 +100,7 @@ export default async function AccountsPage() {
                         {formatDate(a.createdAt)}
                       </p>
                       <p className="mt-1 text-sm">
-                        Team: {s.data.teamName ?? `${s.data.title} team`} · Mentor: {mentorName.get(s.data.mentorId) ?? <span className="text-danger">removed from the list</span>}
+                        Team: {s.data.teamName ?? `${s.data.title} team`}
                       </p>
                       {s.data.description && <p className="text-muted-foreground mt-1 text-sm">{s.data.description}</p>}
                     </div>
@@ -118,6 +125,7 @@ export default async function AccountsPage() {
         </CardContent>
       </Card>
 
+      {admin && (
       <Card>
         <CardHeader className="border-b">
           <p className="eyebrow">Designations</p>
@@ -147,42 +155,9 @@ export default async function AccountsPage() {
           </ul>
         </CardContent>
       </Card>
+      )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="border-b">
-            <p className="eyebrow">Mentors</p>
-            <CardTitle>Mentor list</CardTitle>
-            <CardDescription>Teams pick their mentor from this list when they sign up.</CardDescription>
-            <div className="pt-2">
-              <MentorDialog />
-            </div>
-          </CardHeader>
-          <CardContent className="px-0">
-            {mentors.length === 0 ? (
-              <div className="px-4">
-                <EmptyState icon={GraduationCap} title="No mentors yet" description="Add one so teams can sign up." />
-              </div>
-            ) : (
-              <ul>
-                {mentors.map((m) => (
-                  <li key={m.id} className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{m.name}</p>
-                      <p className="text-muted-foreground truncate text-xs">
-                        {m.designation}
-                        {m.department && ` · ${m.department}`} · {m._count.projects} projects
-                      </p>
-                    </div>
-                    <MentorDialog mentor={{ id: m.id, name: m.name, designation: m.designation, department: m.department }} />
-                    <RemoveMentor id={m.id} name={m.name} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
+      <div className="grid gap-6">
         <Card>
           <CardHeader className="border-b">
             <p className="eyebrow">Approved</p>
@@ -212,7 +187,7 @@ export default async function AccountsPage() {
                         {a.email} · approved {formatDate(a.approvedAt)}
                       </p>
                     </div>
-                    <ResetPassword id={a.id} email={a.email} />
+                    {admin && <ResetPassword id={a.id} email={a.email} />}
                     <RemoveLogin id={a.id} email={a.email} />
                   </li>
                 ))}
