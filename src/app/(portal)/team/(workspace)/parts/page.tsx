@@ -5,7 +5,7 @@ import { RequestDialog } from "@/components/issuances/request-dialog"
 import { RemoveRequestButton } from "@/components/portal/remove-request"
 import { IssuanceStatusBadge } from "@/components/badges"
 import { db } from "@/lib/db"
-import { daysOverdue, formatDate, isOverdue } from "@/lib/dates"
+import { daysOverdue, formatDate, formatTimestamp, isOverdue } from "@/lib/dates"
 import { requireTeam } from "@/lib/portal"
 import { getComponentsWithStock } from "@/lib/queries"
 
@@ -66,8 +66,8 @@ export default async function TeamPartsPage() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{r.component.name}</p>
                   <p className="text-muted-foreground truncate text-xs">
-                    for {r.name} · asked {formatDate(r.createdAt)}
-                    {r.rejectedAt && ` · declined ${formatDate(r.rejectedAt)}`}
+                    for {r.name} · asked {formatTimestamp(r.createdAt)}
+                    {r.rejectedAt && ` · declined ${formatTimestamp(r.rejectedAt)}`}
                   </p>
                 </div>
                 <span className={r.rejectedAt ? "text-danger text-xs font-medium" : "text-muted-foreground text-xs font-medium"}>

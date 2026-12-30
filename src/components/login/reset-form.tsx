@@ -19,6 +19,8 @@ export function ResetForm({ admin = false }: { admin?: boolean }) {
 
   return (
     <form
+      // A click before the page has loaded submits natively: POST keeps the password out of the address bar.
+      method="post"
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault()

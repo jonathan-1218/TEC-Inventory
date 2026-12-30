@@ -3,7 +3,7 @@ import { ChangePassword } from "@/components/portal/change-password"
 import { MembersSection, ProjectSection, TeamSection } from "@/components/portal/settings-forms"
 import { StackPanel } from "@/components/ui/stack-panel"
 import { db } from "@/lib/db"
-import { formatDate, toDateInput } from "@/lib/dates"
+import { formatDate, formatTimestamp, toDateInput } from "@/lib/dates"
 import { getClubGoal, goalFor } from "@/lib/goals"
 import { parseTechStack } from "@/lib/labels"
 import { requireTeam } from "@/lib/portal"
@@ -47,7 +47,7 @@ export default async function TeamSettingsPage() {
               label: "Progress goal",
               detail: goal ? `${goal.percent}% by ${formatDate(goal.date)}${goal.source === "club" ? " (club-wide)" : ""}` : "No goal set",
             },
-            { id: "registered", label: "Registered", detail: formatDate(project.createdAt) },
+            { id: "registered", label: "Registered", detail: formatTimestamp(project.createdAt) },
           ],
           footer: "Managed by the club admins. Progress comes from the updates you post on the Progress page.",
         },
