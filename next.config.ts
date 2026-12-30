@@ -6,7 +6,7 @@ import type { NextConfig } from "next"
 // breaking the app; the frame-ancestors CSP below is the safe subset. (ponytail: revisit if we add a nonce.)
 const SECURITY_HEADERS = [
   { key: "X-Frame-Options", value: "DENY" },
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), interest-cohort=()" },
@@ -32,6 +32,7 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["dashboard.localhost"],
   // Pin the project root so a stray lockfile in a parent folder isn't picked up.
   turbopack: { root: __dirname },
+  poweredByHeader: false,
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },

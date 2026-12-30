@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/page-header"
 import { db } from "@/lib/db"
 import { getDesignations, TIER_LABELS } from "@/lib/designations"
 import { isAdmin } from "@/lib/auth"
-import { formatDate } from "@/lib/dates"
+import { formatDate, formatTimestamp } from "@/lib/dates"
 import { storedSignupSchema } from "@/lib/validators"
 import { GoalDialog } from "@/components/projects/goal-dialog"
 import { getClubGoal } from "@/lib/goals"
@@ -103,7 +103,7 @@ export default async function AccountsPage() {
                       <p className="font-semibold">{s.data.title}</p>
                       <p className="text-muted-foreground text-xs">
                         {s.data.kind === "GROUP" ? `Group · ${s.data.members.length} members` : "Individual"} · {a.email} · sent{" "}
-                        {formatDate(a.createdAt)}
+                        {formatTimestamp(a.createdAt)}
                       </p>
                       <p className="mt-1 text-sm">
                         Team: {s.data.teamName ?? `${s.data.title} team`}
@@ -190,7 +190,7 @@ export default async function AccountsPage() {
                         )}
                       </p>
                       <p className="text-muted-foreground truncate text-xs">
-                        {a.email} · approved {formatDate(a.approvedAt)}
+                        {a.email} · approved {formatTimestamp(a.approvedAt)}
                       </p>
                     </div>
                     {admin && <ResetPassword id={a.id} email={a.email} team />}

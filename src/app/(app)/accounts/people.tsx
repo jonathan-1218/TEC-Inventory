@@ -73,6 +73,8 @@ export function Managers({ managers }: { managers: Person[] }) {
         <CardTitle>Who can approve and issue</CardTitle>
         <CardDescription>They log in on the same login page as everyone else.</CardDescription>
         <form
+          // A click before the page has loaded submits natively: POST keeps the password out of the address bar.
+          method="post"
           className="grid gap-2 pt-2 sm:grid-cols-[1fr_1fr_1fr_auto]"
           onSubmit={(e) => {
             e.preventDefault()

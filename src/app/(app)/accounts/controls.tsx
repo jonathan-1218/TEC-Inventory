@@ -101,6 +101,7 @@ export function ResetPassword({ id, email, team = false }: { id: string; email: 
           </DialogDescription>
         </DialogHeader>
         <form
+          method="post"
           className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault()

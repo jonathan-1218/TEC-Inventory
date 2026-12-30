@@ -35,6 +35,8 @@ export function SignupForm() {
 
   return (
     <form
+      // A click before the page has loaded submits natively: POST keeps the password out of the address bar.
+      method="post"
       className="bg-card grid gap-4 rounded-2xl border p-6"
       onSubmit={(e) => {
         e.preventDefault()

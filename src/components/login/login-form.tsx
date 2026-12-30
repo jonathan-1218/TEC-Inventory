@@ -19,6 +19,8 @@ export function LoginForm({ next, mode, totp = false }: { next: string; mode: "a
   return (
     <div className="grid gap-4">
       <form
+        // A click before the page has loaded submits natively: POST keeps the password out of the address bar.
+        method="post"
         className="grid gap-4"
         onSubmit={(e) => {
           e.preventDefault()

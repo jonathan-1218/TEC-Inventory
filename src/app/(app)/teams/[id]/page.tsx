@@ -1,4 +1,4 @@
-import { requireStaff } from "@/lib/user-auth"
+import { isStaff, requireStaff } from "@/lib/user-auth"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -17,6 +17,8 @@ import { calendarDay, daysOverdue, formatDate, isOverdue, toDateInput, todayNoon
 import { cn } from "@/lib/utils"
 
 export async function generateMetadata(props: PageProps<"/teams/[id]">): Promise<Metadata> {
+  // The title is in the HTML even when the page redirects, so it needs the same guard as the page.
+  if (!(await isStaff())) return { title: "Team" }
   const { id } = await props.params
   const t = await db.team.findUnique({ where: { id }, select: { name: true } })
   return { title: t?.name ?? "Team not found" }
