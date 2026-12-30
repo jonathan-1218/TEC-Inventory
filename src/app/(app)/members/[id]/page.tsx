@@ -1,4 +1,4 @@
-import { requireStaff } from "@/lib/user-auth"
+import { isStaff, requireStaff } from "@/lib/user-auth"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -51,6 +51,8 @@ const getMember = cache((id: string) =>
 )
 
 export async function generateMetadata(props: PageProps<"/members/[id]">): Promise<Metadata> {
+  // The title is in the HTML even when the page redirects, so it needs the same guard as the page.
+  if (!(await isStaff())) return { title: "Member" }
   const member = await getMember((await props.params).id)
   return { title: member?.name ?? "Member not found" }
 }

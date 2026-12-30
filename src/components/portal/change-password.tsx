@@ -42,6 +42,7 @@ export function ChangePassword({ label = "Change password", shared = true }: { l
           </DialogDescription>
         </DialogHeader>
         <form
+          method="post"
           className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault()
