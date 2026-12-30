@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { approveStudent, createManager, removeManager, removeStudent } from "@/app/actions/users"
 import { formValues, runAction } from "@/lib/client"
+import { ResetPassword } from "./controls"
 
 type Person = { id: string; name: string; email: string; rollNumber: string | null; department: string | null; approvedAt: Date | null }
 
@@ -49,6 +50,7 @@ export function StudentAccounts({ students }: { students: Person[] }) {
                   Approve
                 </Button>
               )}
+              <ResetPassword id={s.id} email={s.email} />
               <Button size="sm" variant="outline" disabled={pending} onClick={() => act(removeStudent, s.id, "Account removed")}>
                 {s.approvedAt ? "Remove" : "Reject"}
               </Button>
@@ -69,7 +71,7 @@ export function Managers({ managers }: { managers: Person[] }) {
       <CardHeader className="border-b">
         <p className="eyebrow">Inventory managers</p>
         <CardTitle>Who can approve and issue</CardTitle>
-        <CardDescription>They log in on the student login page.</CardDescription>
+        <CardDescription>They log in on the same login page as everyone else.</CardDescription>
         <form
           className="grid gap-2 pt-2 sm:grid-cols-[1fr_1fr_1fr_auto]"
           onSubmit={(e) => {
@@ -95,6 +97,7 @@ export function Managers({ managers }: { managers: Person[] }) {
         <ul>
           {managers.map((m) => (
             <Row key={m.id} p={m}>
+              <ResetPassword id={m.id} email={m.email} />
               <Button size="sm" variant="outline" disabled={pending} onClick={() => start(async () => void (await runAction(removeManager({ id: m.id }), "Removed")))}>
                 Remove
               </Button>

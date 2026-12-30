@@ -40,7 +40,7 @@ const nextConfig: NextConfig = {
       { source: "/site/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }] },
     ]
   },
-  // Project teams have their own portal under /team; keep the old addresses working.
+  // One login page for everyone; keep the old addresses working.
   async redirects() {
     return [
       // Apex domain: app addresses move to the subdomain (login cookies are per-host, so the app must live on one).
@@ -49,8 +49,8 @@ const nextConfig: NextConfig = {
       // Subdomain: the dashboard is the front page, served at "/" by the rewrite below, so "/dashboard" folds into it.
       // (The nav highlighting and the intro treat "/" there as the dashboard.)
       { source: "/dashboard", has: onApp, destination: "/", permanent: false },
-      { source: "/login", destination: "/team/login", permanent: false },
-      { source: "/signup", destination: "/team/signup", permanent: false },
+      { source: "/student/login", destination: "/login", permanent: false },
+      { source: "/team/login", destination: "/login", permanent: false },
       { source: "/my", destination: "/team", permanent: false },
     ]
   },

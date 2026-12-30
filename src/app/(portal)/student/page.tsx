@@ -4,6 +4,7 @@ import { redirect } from "next/navigation"
 import { HandHelping } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { RequestDialog } from "@/components/issuances/request-dialog"
+import { ChangePassword } from "@/components/portal/change-password"
 import { TrailTable } from "@/components/trail-table"
 import { daysOverdue, formatDate } from "@/lib/dates"
 import { db } from "@/lib/db"
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "My components" }
 
 export default async function StudentPage() {
   const user = await userSession()
-  if (!user) redirect("/student/login")
+  if (!user) redirect("/login")
   if (user.role === "MANAGER" || !user.rollNumber) redirect("/issuances")
   const { rollNumber } = user
 
@@ -43,6 +44,7 @@ export default async function StudentPage() {
         </div>
         <div className="flex gap-2">
           <LogOutButton />
+          <ChangePassword shared={false} />
           <RequestDialog
             components={stock.map((c) => ({ id: c.id, name: c.name, modelNumber: c.modelNumber, quantityAvailable: c.quantityAvailable }))}
             trigger={

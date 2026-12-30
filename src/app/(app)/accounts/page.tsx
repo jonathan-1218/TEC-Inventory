@@ -16,6 +16,7 @@ import { toDateInput } from "@/lib/dates"
 import { DesignationDialog } from "@/components/designation-dialog"
 import { ApproveButtons, RemoveDesignation, RemoveLogin, ResetPassword } from "./controls"
 import { Managers, StudentAccounts } from "./people"
+import { ChangePassword } from "@/components/portal/change-password"
 import { isStaff } from "@/lib/user-auth"
 
 export const metadata: Metadata = { title: "Sign-ups & approvals" }
@@ -75,6 +76,11 @@ export default async function AccountsPage() {
       )}
 
       <StudentAccounts students={logins.filter((l) => l.role === "STUDENT")} />
+      {!admin && (
+        <div>
+          <ChangePassword label="Change my password" shared={false} />
+        </div>
+      )}
       {admin && <Managers managers={logins.filter((l) => l.role === "MANAGER")} />}
 
       <Card>
@@ -187,7 +193,7 @@ export default async function AccountsPage() {
                         {a.email} · approved {formatDate(a.approvedAt)}
                       </p>
                     </div>
-                    {admin && <ResetPassword id={a.id} email={a.email} />}
+                    {admin && <ResetPassword id={a.id} email={a.email} team />}
                     <RemoveLogin id={a.id} email={a.email} />
                   </li>
                 ))}

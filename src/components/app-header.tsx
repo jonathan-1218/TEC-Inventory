@@ -51,9 +51,9 @@ export function SiteHeader() {
           </Button>
         ) : (
           <Button variant="outline" size="sm" asChild>
-            <Link href="/student/login">
+            <Link href="/login">
               <LogIn />
-              <span className="hidden sm:inline">Student login</span>
+              <span className="hidden sm:inline">Log in</span>
             </Link>
           </Button>
         )}

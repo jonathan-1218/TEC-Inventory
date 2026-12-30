@@ -130,7 +130,7 @@ export function GlobalSearch() {
   function runAction(id: ActionId) {
     if (id === "issue") return void openIssue()
     if (id === "project") return go("/projects?new=1")
-    if (id === "login") return go("/team/login")
+    if (id === "login") return go("/login")
     close()
     if (id === "component") setDialog("component")
     else if (id === "theme") setTheme(resolvedTheme === "dark" ? "light" : "dark")

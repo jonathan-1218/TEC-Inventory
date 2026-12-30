@@ -27,7 +27,7 @@ export function SignupForm() {
       <div className="bg-card grid justify-items-center gap-3 rounded-2xl border p-8 text-center text-sm">
         <p>Sent. The inventory manager will check your register number and approve it.</p>
         <Button asChild variant="brand">
-          <Link href="/student/login">Go to login</Link>
+          <Link href="/login">Go to login</Link>
         </Button>
       </div>
     )

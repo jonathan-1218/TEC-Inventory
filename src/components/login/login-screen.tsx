@@ -2,15 +2,15 @@ import Link from "next/link"
 import { ArrowLeft, LockKeyhole } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { isAdmin } from "@/lib/auth"
-import { teamSession } from "@/lib/team-auth"
 import { safePath } from "@/lib/safe-path"
 import { TecLogo } from "@/components/tec-logo"
 import { LoginForm } from "./login-form"
 
-export async function LoginScreen({ next, mode }: { next: unknown; mode: "team" | "admin" }) {
+/** The admin password screen (/admin). Everyone else logs in at /login. */
+export async function LoginScreen({ next }: { next: unknown }) {
   // Only allow same-site relative redirects (see safePath — blocks protocol-relative and control-char bypasses).
   const target = safePath(next)
-  const admin = mode === "admin" ? await isAdmin() : !!(await teamSession())
+  const admin = await isAdmin()
 
   return (
     <div className="flex min-h-[calc(100svh-9rem)] items-center justify-center py-6">
@@ -27,15 +27,13 @@ export async function LoginScreen({ next, mode }: { next: unknown; mode: "team" 
         <div className="grid gap-5 px-6 pt-6 pb-6">
           <div className="grid gap-1.5">
             <p className="eyebrow flex items-center gap-2">
-              <LockKeyhole className="text-brand-strong size-3.5" /> {mode === "admin" ? "Admin access" : "Project team"}
+              <LockKeyhole className="text-brand-strong size-3.5" /> Admin access
             </p>
             <h1 className="font-display text-2xl leading-tight font-extrabold tracking-[-0.02em]">
-              {admin ? "You're signed in" : mode === "admin" ? "Admin login" : "Log in to your project"}
+              {admin ? "You're signed in" : "Admin login"}
             </h1>
             <p className="text-muted-foreground text-sm text-pretty">
-              {mode === "admin"
-                ? "The club admin password unlocks adding, editing, issuing and deleting."
-                : "Approved project teams log in to post progress, manage tasks and see their loans."}
+              The club admin password unlocks adding, editing, issuing and deleting.
             </p>
           </div>
           {admin ? (
@@ -43,7 +41,7 @@ export async function LoginScreen({ next, mode }: { next: unknown; mode: "team" 
               <Link href={target}>Continue</Link>
             </Button>
           ) : (
-            <LoginForm next={target} mode={mode} totp={mode === "admin" && !!process.env.ADMIN_TOTP_SECRET} />
+            <LoginForm next={target} mode="admin" totp={!!process.env.ADMIN_TOTP_SECRET} />
           )}
         </div>
         <div className="bg-muted/40 border-t px-6 py-3">

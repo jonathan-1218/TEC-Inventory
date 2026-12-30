@@ -4,10 +4,12 @@ import { cookies } from "next/headers"
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { ActionError, adminAction, errorMessage, staffAction, type ActionResult } from "@/lib/action"
-import { hashPassword, verifyPassword } from "@/lib/team-auth"
+import { TEAM_COOKIE, hashPassword, verifyPassword } from "@/lib/team-auth"
+import { teamLogin } from "@/app/actions/accounts"
+import { isAdmin } from "@/lib/auth"
 import { MINUTE, allowAll, clearLimit, clientIp } from "@/lib/throttle"
 import { USER_COOKIE, userSession, userSessionValue } from "@/lib/user-auth"
-import { askExtensionSchema, idSchema, managerSchema, studentSignupSchema, teamLoginSchema } from "@/lib/validators"
+import { askExtensionSchema, idSchema, managerSchema, resetPasswordSchema, studentSignupSchema, teamLoginSchema } from "@/lib/validators"
 
 const DUMMY_HASH = "scrypt$00000000000000000000000000000000$" + "0".repeat(64)
 
@@ -35,8 +37,7 @@ export async function studentSignUp(raw: Record<string, string>): Promise<Action
   return { ok: true, data: undefined }
 }
 
-/** Students and inventory managers share one login form. */
-export async function userLogin(raw: { email: string; password: string }): Promise<ActionResult<{ home: string }>> {
+async function userLogin(raw: { email: string; password: string }): Promise<ActionResult<{ home: string }>> {
   const parsed = teamLoginSchema.safeParse(raw)
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
   const ip = await clientIp()
@@ -62,6 +63,27 @@ export async function userLogin(raw: { email: string; password: string }): Promi
   return { ok: true, data: { home: user.role === "MANAGER" ? "/issuances" : "/student" } }
 }
 
+/**
+ * The one login form: students, inventory managers and project teams. A student or manager account is tried first;
+ * anything else is handled as a team login, so existing team accounts keep their email and password.
+ */
+export async function signIn(raw: { email: string; password: string }): Promise<ActionResult<{ home: string }>> {
+  const jar = await cookies()
+  const user = await userLogin(raw)
+  if (user.ok) {
+    jar.delete(TEAM_COOKIE)
+    return user
+  }
+  const team = await teamLogin(raw)
+  if (team.ok) {
+    jar.delete(USER_COOKIE)
+    await clearLimit(`user-login:email:${raw.email.trim().toLowerCase()}`)
+    return { ok: true, data: { home: "/team" } }
+  }
+  // A student waiting for approval should hear that, not the team form's "wrong password".
+  return user.error.startsWith("Your account") ? user : team
+}
+
 export const approveStudent = staffAction(idSchema, async ({ id }) => {
   await db.login.updateMany({ where: { id, role: "STUDENT" }, data: { approvedAt: new Date() } })
   return { id }
@@ -76,6 +98,15 @@ export const removeStudent = staffAction(idSchema, async ({ id }) => {
 export const createManager = adminAction(managerSchema, async ({ password, ...data }) => {
   await db.login.create({ data: { ...data, role: "MANAGER", approvedAt: new Date(), passwordHash: await hashPassword(password) } })
   return {}
+})
+
+/** Staff set a new password for a student; only the admin may for a manager. Old sessions end. */
+export const resetLoginPassword = staffAction(resetPasswordSchema, async ({ id, password }) => {
+  const target = await db.login.findUnique({ where: { id }, select: { role: true } })
+  if (!target) throw new ActionError("This account no longer exists.")
+  if (target.role === "MANAGER" && !(await isAdmin())) throw new ActionError("Only the admin can reset a manager's password.")
+  await db.login.update({ where: { id }, data: { passwordHash: await hashPassword(password) } })
+  return { id }
 })
 
 export const removeManager = adminAction(idSchema, async ({ id }) => {
