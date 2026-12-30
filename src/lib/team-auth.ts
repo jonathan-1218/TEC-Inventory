@@ -1,27 +1,10 @@
 import { cache } from "react"
 import { cookies } from "next/headers"
-import { createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto"
-import { promisify } from "node:util"
+import { createHmac, timingSafeEqual } from "node:crypto"
 import { db } from "@/lib/db"
-
-const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>
+export { hashPassword, verifyPassword } from "@/lib/password-hash"
 
 export const TEAM_COOKIE = "tec_team"
-
-/** "scrypt$<salt hex>$<hash hex>" */
-export async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16)
-  const hash = await scrypt(password, salt, 32)
-  return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`
-}
-
-export async function verifyPassword(password: string, stored: string): Promise<boolean> {
-  const [, salt, hash] = stored.split("$")
-  if (!salt || !hash) return false
-  const expected = Buffer.from(hash, "hex")
-  const actual = await scrypt(password, Buffer.from(salt, "hex"), expected.length || 32)
-  return actual.length === expected.length && timingSafeEqual(actual, expected)
-}
 
 // Signed with SESSION_SECRET (falls back to ADMIN_PASSWORD so no new env var is required). The password
 // hash is mixed in, so a password change or account deletion ends every session for that account.

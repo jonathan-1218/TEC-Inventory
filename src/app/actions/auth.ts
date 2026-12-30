@@ -22,7 +22,7 @@ export async function login(raw: { password: string; code?: string }): Promise<A
   if (!(await allowAll([[`admin-login:ip:${ip}`, 5, 15 * MINUTE], ["admin-login:all", 30, 15 * MINUTE]]))) {
     return { ok: false, error: "Too many attempts. Please wait 15 minutes and try again." }
   }
-  const token = checkPassword(parsed.data.password)
+  const token = await checkPassword(parsed.data.password)
   const totpSecret = process.env.ADMIN_TOTP_SECRET
   const step = totpSecret ? matchTotp(totpSecret, parsed.data.code ?? "") : 0
   // One message for either failure, so the password can't be confirmed without the code.

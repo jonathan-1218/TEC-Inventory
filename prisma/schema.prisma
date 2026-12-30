@@ -365,3 +365,17 @@ model IssuanceLog {
   @@index([rollNumber, at])
   @@index([at])
 }
+
+/** A one-time password-reset code, emailed to the account's address (`key`), or to the club's for "admin". */
+model ResetCode {
+  key       String   @id
+  codeHash  String
+  expiresAt DateTime
+  tries     Int      @default(0)
+}
+
+/** The admin password once it has been reset in the app; while this row exists it replaces ADMIN_PASSWORD. */
+model AdminPassword {
+  id           String @id @default("admin")
+  passwordHash String
+}

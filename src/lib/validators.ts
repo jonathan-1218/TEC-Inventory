@@ -341,6 +341,12 @@ export const changePasswordSchema = z.object({
   password: z.string().min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`).max(200),
 })
 
+export const requestCodeSchema = z.object({ email })
+const code = z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from the email")
+const newPassword = z.string().min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`).max(200)
+export const resetByCodeSchema = z.object({ email, code, password: newPassword })
+export const adminResetSchema = z.object({ code, password: newPassword })
+
 export const teamLoginSchema = z.object({ email, password: z.string().min(1, "Enter your password").max(200) })
 
 // ---------- Goals ----------

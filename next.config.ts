@@ -19,7 +19,7 @@ const SITE_HOST = "(?:www\\.)?theelectronicsclub\\.in"
 const APP_HOST = "dashboard.theelectronicsclub.in"
 const APP_ORIGIN = `https://${APP_HOST}`
 // Every top-level route of the app and the team portal.
-const APP_ROUTES = ["dashboard", "accounts", "admin", "inventory", "issuances", "members", "projects", "search", "tasks", "teams", "team", "login", "signup", "my", "student", "trail"]
+const APP_ROUTES = ["dashboard", "accounts", "admin", "inventory", "issuances", "members", "projects", "search", "tasks", "teams", "team", "login", "reset", "signup", "my", "student", "trail"]
 const onSite = [{ type: "host" as const, value: SITE_HOST }]
 // dashboard.localhost resolves to this machine in browsers, so the subdomain routing can be tried in `next dev`.
 const onApp = [{ type: "host" as const, value: "dashboard\\.(?:theelectronicsclub\\.in|localhost)" }]

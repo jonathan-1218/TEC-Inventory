@@ -41,7 +41,12 @@ export async function LoginScreen({ next }: { next: unknown }) {
               <Link href={target}>Continue</Link>
             </Button>
           ) : (
-            <LoginForm next={target} mode="admin" totp={!!process.env.ADMIN_TOTP_SECRET} />
+            <>
+              <LoginForm next={target} mode="admin" totp={!!process.env.ADMIN_TOTP_SECRET} />
+              <Link href="/admin/reset" className="text-muted-foreground hover:text-foreground text-center text-xs underline underline-offset-4">
+                Forgot the admin password?
+              </Link>
+            </>
           )}
         </div>
         <div className="bg-muted/40 border-t px-6 py-3">

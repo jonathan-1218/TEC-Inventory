@@ -26,7 +26,11 @@ export default async function LoginPage() {
           Create an account
         </Link>
       </p>
-      <p className="text-muted-foreground text-center text-xs">Forgot your password? Ask the inventory manager (teams: ask the admin) to reset it.</p>
+      <p className="text-muted-foreground text-center text-xs">
+        <Link href="/reset" className="hover:text-foreground underline underline-offset-4">
+          Forgot your password?
+        </Link>
+      </p>
     </div>
   )
 }
