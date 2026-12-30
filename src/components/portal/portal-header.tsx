@@ -31,9 +31,9 @@ export function PortalHeader({ team }: { team: { projectTitle: string } | null }
   return (
     <header className="bg-background/80 sticky top-0 z-30 border-b backdrop-blur-md">
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-3 px-4 md:px-6">
-        <Link href={team ? "/team" : "/team/login"} aria-label="TEC project teams" className="flex shrink-0 items-center gap-3">
+        <Link href={team ? "/team" : "/login"} aria-label="TEC home" className="flex shrink-0 items-center gap-3">
           <TecLogo height={26} />
-          <span className="eyebrow border-l pl-3 max-sm:hidden">{pathname.startsWith("/student") ? "Students" : "Project teams"}</span>
+          <span className="eyebrow border-l pl-3 max-sm:hidden">{pathname.startsWith("/student") ? "Students" : pathname.startsWith("/team") ? "Project teams" : "Club"}</span>
         </Link>
 
         {team && <MorphicNavbar items={NAV} className="ml-2 p-0 max-md:hidden" />}
@@ -49,7 +49,7 @@ export function PortalHeader({ team }: { team: { projectTitle: string } | null }
                 start(async () => {
                   showOverlay("Logging out…")
                   await runAction(logout(), "Logged out")
-                  router.replace("/team/login")
+                  router.replace("/login")
                   router.refresh()
                 })
               }

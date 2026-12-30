@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input"
 import { ConfirmDelete } from "@/components/confirm-delete"
 import { FormField } from "@/components/form-field"
 import { deleteDesignation } from "@/app/actions/designations"
+import { resetLoginPassword } from "@/app/actions/users"
 import { approveAccount, deleteAccount, resetTeamPassword } from "@/app/actions/accounts"
 import { runAction } from "@/lib/client"
 
@@ -72,7 +73,7 @@ function generatePassword() {
   return raw.match(/.{4}/g)!.join("-")
 }
 
-export function ResetPassword({ id, email }: { id: string; email: string }) {
+export function ResetPassword({ id, email, team = false }: { id: string; email: string; team?: boolean }) {
   const [open, setOpen] = useState(false)
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string>()
@@ -95,8 +96,8 @@ export function ResetPassword({ id, email }: { id: string; email: string }) {
         <DialogHeader>
           <DialogTitle>Reset password</DialogTitle>
           <DialogDescription>
-            New password for <span className="font-mono">{email}</span>. The old one and any open sessions stop working. Tell the
-            team the new password in person.
+            New password for <span className="font-mono">{email}</span>. The old one and any open sessions stop working. Tell{" "}
+            {team ? "the team" : "them"} the new password in person.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -104,7 +105,7 @@ export function ResetPassword({ id, email }: { id: string; email: string }) {
           onSubmit={(e) => {
             e.preventDefault()
             start(async () => {
-              const res = await runAction(resetTeamPassword({ id, password }), "Password changed")
+              const res = await runAction((team ? resetTeamPassword : resetLoginPassword)({ id, password }), "Password changed")
               if (res.ok) setOpen(false)
               else setError(res.error)
             })

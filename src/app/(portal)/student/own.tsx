@@ -47,7 +47,7 @@ export function LogOutButton() {
       onClick={() =>
         start(async () => {
           await runAction(logout(), "Logged out")
-          router.replace("/student/login")
+          router.replace("/login")
           router.refresh()
         })
       }

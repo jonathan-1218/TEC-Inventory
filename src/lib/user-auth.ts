@@ -38,7 +38,7 @@ export async function isStaff(): Promise<boolean> {
 
 /** Guard for pages that show student details. */
 export async function requireStaff(): Promise<void> {
-  if (!(await isStaff())) redirect("/student/login")
+  if (!(await isStaff())) redirect("/login")
 }
 
 /** Who did it, for the issuance trail. */

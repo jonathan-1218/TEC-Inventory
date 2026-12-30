@@ -12,7 +12,7 @@ import { runAction } from "@/lib/client"
 import { PASSWORD_MIN, passwordProblems } from "@/lib/password-strength"
 
 /** "Change password" for the signed-in team: current password + a new one that meets the sign-up rules. */
-export function ChangePassword({ label = "Change password" }: { label?: string }) {
+export function ChangePassword({ label = "Change password", shared = true }: { label?: string; shared?: boolean }) {
   const [open, setOpen] = useState(false)
   const [errors, setErrors] = useState<Record<string, string[]>>({})
   const [next, setNext] = useState("")
@@ -36,9 +36,9 @@ export function ChangePassword({ label = "Change password" }: { label?: string }
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Change your team&apos;s password</DialogTitle>
+          <DialogTitle>{shared ? "Change your team's password" : "Change your password"}</DialogTitle>
           <DialogDescription>
-            Everyone on your team shares this login. You&apos;ll stay logged in here; other devices will need the new password.
+            {shared && "Everyone on your team shares this login. "}You&apos;ll stay logged in here; other devices will need the new password.
           </DialogDescription>
         </DialogHeader>
         <form

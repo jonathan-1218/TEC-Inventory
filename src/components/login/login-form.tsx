@@ -6,13 +6,12 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { FormField } from "@/components/form-field"
 import { login } from "@/app/actions/auth"
-import { teamLogin } from "@/app/actions/accounts"
-import { userLogin } from "@/app/actions/users"
+import { signIn } from "@/app/actions/users"
 import { runAction } from "@/lib/client"
 import { hideOverlay, showOverlay } from "@/lib/overlay"
 
-/** Team login (email + password) on /login; the admin password form lives only on /admin. */
-export function LoginForm({ next, mode, totp = false }: { next: string; mode: "team" | "admin" | "user"; totp?: boolean }) {
+/** Email + password on /login for students, managers and teams; the admin password form lives only on /admin. */
+export function LoginForm({ next, mode, totp = false }: { next: string; mode: "admin" | "user"; totp?: boolean }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string>()
@@ -34,20 +33,13 @@ export function LoginForm({ next, mode, totp = false }: { next: string; mode: "t
                 return setError(res.error)
               }
               router.replace(next)
-            } else if (mode === "user") {
-              const res = await runAction(userLogin({ email: String(form.get("email") ?? ""), password }), "Welcome")
+            } else {
+              const res = await runAction(signIn({ email: String(form.get("email") ?? ""), password }), "Welcome")
               if (!res.ok) {
                 hideOverlay()
                 return setError(res.error)
               }
               router.replace(res.data.home)
-            } else {
-              const res = await runAction(teamLogin({ email: String(form.get("email") ?? ""), password }), "Welcome back")
-              if (!res.ok) {
-                hideOverlay()
-                return setError(res.error)
-              }
-              router.replace("/team")
             }
             router.refresh()
           })

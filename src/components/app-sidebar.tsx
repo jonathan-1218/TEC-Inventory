@@ -141,10 +141,10 @@ export function AppSidebar() {
                 <span>Log out</span>
               </SidebarMenuButton>
             ) : (
-              <SidebarMenuButton asChild tooltip="Student login">
-                <Link href="/student/login" onClick={close}>
+              <SidebarMenuButton asChild tooltip="Log in">
+                <Link href="/login" onClick={close}>
                   <LogIn />
-                  <span>Student login</span>
+                  <span>Log in</span>
                 </Link>
               </SidebarMenuButton>
             )}

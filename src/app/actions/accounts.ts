@@ -6,6 +6,7 @@ import { db } from "@/lib/db"
 import { ActionError, adminAction, errorMessage, staffAction, type ActionResult } from "@/lib/action"
 import { TEAM_COOKIE, hashPassword, sessionValue, teamSession, verifyPassword } from "@/lib/team-auth"
 import { MINUTE, allowAll, clearLimit, clientIp } from "@/lib/throttle"
+import { USER_COOKIE, userSession, userSessionValue } from "@/lib/user-auth"
 import { passwordProblems } from "@/lib/password-strength"
 import {
   changePasswordSchema,
@@ -83,13 +84,15 @@ export async function teamLogin(raw: { email: string; password: string }): Promi
  * the old sessions on other devices end and this browser is given a fresh cookie.
  */
 export async function changeOwnPassword(raw: { current: string; password: string }): Promise<ActionResult> {
-  const team = await teamSession()
-  if (!team) return { ok: false, error: "Please log in again." }
+  const [team, user] = await Promise.all([teamSession(), userSession()])
+  if (!team && !user) return { ok: false, error: "Please log in again." }
   const parsed = changePasswordSchema.safeParse(raw)
   if (!parsed.success) {
     const issue = parsed.error.issues[0]
     return { ok: false, error: issue.message, fieldErrors: { [String(issue.path[0] ?? "current")]: [issue.message] } }
   }
+  if (user) return changeLoginPassword(user, parsed.data)
+  if (!team) return { ok: false, error: "Please log in again." }
   // Counted before the current password is checked, so this form can't be used to guess it.
   const key = `team-pw:${team.accountId}`
   if (!(await allowAll([[key, 5, 15 * MINUTE]]))) return { ok: false, error: "Too many attempts. Please wait 15 minutes and try again." }
@@ -115,6 +118,33 @@ export async function changeOwnPassword(raw: { current: string; password: string
       secure: process.env.NODE_ENV === "production",
       path: "/",
       maxAge: 60 * 60 * 24 * 30,
+    })
+  }
+  revalidatePath("/", "layout")
+  return { ok: true, data: undefined }
+}
+
+async function changeLoginPassword(user: { id: string; email: string; rollNumber: string | null }, input: { current: string; password: string }): Promise<ActionResult> {
+  const fail = (field: "current" | "password", error: string): ActionResult => ({ ok: false, error, fieldErrors: { [field]: [error] } })
+  const key = `user-pw:${user.id}`
+  if (!(await allowAll([[key, 5, 15 * MINUTE]]))) return { ok: false, error: "Too many attempts. Please wait 15 minutes and try again." }
+  const row = await db.login.findUnique({ where: { id: user.id }, select: { passwordHash: true } })
+  if (!row || !(await verifyPassword(input.current, row.passwordHash))) return fail("current", "That isn't your current password.")
+  if (input.password === input.current) return fail("password", "Choose a different password.")
+  const problem = passwordProblems(input.password, personalWords(user.email, []))[0]
+  if (problem) return fail("password", problem)
+
+  const passwordHash = await hashPassword(input.password)
+  await db.login.update({ where: { id: user.id }, data: { passwordHash } })
+  await clearLimit(key)
+  const value = userSessionValue(user.id, passwordHash)
+  if (value) {
+    ;(await cookies()).set(USER_COOKIE, value, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
     })
   }
   revalidatePath("/", "layout")
